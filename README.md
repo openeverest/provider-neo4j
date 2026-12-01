@@ -20,7 +20,6 @@ operator's `Neo4j`, `Neo4jBackup`, `Neo4jBackupSchedule`, and `Neo4jRestore` res
 - [Usage](docs/usage.md)
 - [Backup and restore](docs/backup-restore.md)
 - [Runbooks](docs/runbooks.md)
-- [Known limitations](docs/limitations.md)
 - [Reference](docs/reference.md): every parameter, generated from [definition/](definition/)
 
 Neo4j Enterprise is opt-in (`spec.parameters.edition: enterprise` and
@@ -41,7 +40,7 @@ this provider does not write.
 
 ```bash
 helm upgrade --install provider-neo4j \
-  oci://ghcr.io/openeverest/charts/provider-neo4j --version 0.1.0 \
+  oci://ghcr.io/openeverest/charts/provider-neo4j \
   --namespace everest-system --create-namespace
 ```
 

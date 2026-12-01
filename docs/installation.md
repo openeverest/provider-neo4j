@@ -15,7 +15,7 @@ release from GHCR:
 
 ```bash
 helm upgrade --install provider-neo4j \
-  oci://ghcr.io/openeverest/charts/provider-neo4j --version 0.1.0 \
+  oci://ghcr.io/openeverest/charts/provider-neo4j \
   --namespace everest-system --create-namespace
 ```
 

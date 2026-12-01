@@ -12,7 +12,6 @@ It translates OpenEverest `Instance`, `Backup` and `Restore` resources into the 
 - [Backup and restore](backup-restore.md): backups, schedules, restores and importing backups
 - [Runbooks](runbooks.md): password rotation, disaster recovery, secondary pool placement,
   scaling, certificate rotation and upgrades
-- [Known limitations](limitations.md)
 - [Reference](reference.md): every parameter, generated from [definition/](../definition/)
 
 ## Capabilities

@@ -36,7 +36,7 @@ than 8 characters). The password must not contain `/`, start with `-` or be `neo
 ## Disaster recovery
 
 Restores bring back user databases, not `system`: users other than `neo4j`, roles and
-privileges are lost ([limitation](limitations.md#backup-and-restore)). Plan for it.
+privileges are lost. Plan for it.
 
 **Before a disaster**
 
@@ -102,8 +102,7 @@ privileges are lost ([limitation](limitations.md#backup-and-restore)). Plan for 
 ## Secondary pool placement
 
 Analytics and read servers host a database only if its topology asks for secondaries, and the
-default `neo4j` database is created before they count
-([limitation](limitations.md#topology-and-scaling)).
+default `neo4j` database is created before they count.
 
 1. Check where databases run:
 
