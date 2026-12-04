@@ -319,6 +319,8 @@ spec:
                 required: true
             licenseAcceptance:
               fieldParams:
+                defaultValue: eval
+                helperText: Evaluation is selected by default. Choose Production when using a production Neo4j Enterprise license.
                 label: Enterprise license
                 options:
                   - label: Production
