@@ -19,6 +19,10 @@ _IMG_REPO = $(patsubst %:$(_IMG_TAG),%,$(IMG))
 
 # k3d imports IMG into the nodes; set Always to pull it from a registry.
 E2E_IMAGE_PULL_POLICY ?= Never
+# The 1.2 operator migrates live TLS Secret mounts once. Upgrade tests opt in
+# explicitly; normal upgrades are blocked by the pre-upgrade hook until the
+# owner sets this.
+ALLOW_OPERATOR_TLS_MIGRATION_RESTART ?= false
 
 # k3d cluster name (must match dev/k3d_config.yaml metadata.name)
 K3D_CLUSTER_NAME ?= provider-neo4j-test
@@ -246,6 +250,7 @@ deploy-provider-e2e: helm-deps ## Deploy the provider with a running Neo4j opera
 		--set image.repository=$(_IMG_REPO) \
 		--set image.tag=$(_IMG_TAG) \
 		--set image.pullPolicy=$(E2E_IMAGE_PULL_POLICY) \
+		--set operator.allowTLSMountMigrationRestart=$(ALLOW_OPERATOR_TLS_MIGRATION_RESTART) \
 		--wait --timeout 5m
 
 ##@ Local Development Cluster

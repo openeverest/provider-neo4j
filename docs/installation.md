@@ -29,6 +29,21 @@ helm upgrade --install provider-neo4j charts/provider-neo4j \
 
 Every chart value is in [values.yaml](../charts/provider-neo4j/values.yaml).
 
+### Upgrade to Neo4j operator 1.2
+
+The 1.2 operator changes the TLS Secret mounts of existing Neo4j Pods once. If the
+upgrade finds a TLS-enabled Neo4j managed by operator 1.1, the pre-upgrade hook stops
+the Helm release by default. After arranging the required restart, approve that
+one-time migration explicitly:
+
+```yaml
+operator:
+  allowTLSMountMigrationRestart: true
+```
+
+The flag is only needed while upgrading an existing TLS workload from operator 1.1 to
+1.2. Fresh installs and TLS-disabled workloads do not restart for this migration.
+
 ### Operator scope
 
 The bundled Neo4j operator watches every namespace, which lets it read Secrets and bind RBAC

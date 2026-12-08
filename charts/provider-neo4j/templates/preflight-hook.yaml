@@ -1,5 +1,10 @@
 # Runs the upgrade preflight against the target catalog, then updates the
 # bundled Neo4j operator CRDs before Helm rolls out the new controller.
+{{- $operatorVersion := "" }}
+{{- range .Chart.Dependencies }}
+{{- if eq .Name "operator" }}{{- $operatorVersion = .Version }}{{- end }}
+{{- end }}
+{{- if not $operatorVersion }}{{ fail "preflight-hook: operator dependency not found in .Chart.Dependencies" }}{{- end }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -41,6 +46,12 @@ rules:
   - apiGroups: ["core.openeverest.io"]
     resources: ["providers", "instances"]
     verbs: ["get", "list"]
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get"]
+  - apiGroups: ["neo4j.com"]
+    resources: ["neo4js"]
+    verbs: ["list"]
   - apiGroups: ["apiextensions.k8s.io"]
     resources: ["customresourcedefinitions"]
     verbs: ["create"]
@@ -112,6 +123,15 @@ spec:
           args:
             - --preflight-spec=/preflight/provider-spec.yaml
             - --apply-operator-crds
+            - --target-operator-version={{ $operatorVersion }}
+            {{- if .Values.operator.allowTLSMountMigrationRestart }}
+            - --allow-operator-tls-migration-restart
+            {{- end }}
+          env:
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
           volumeMounts:
