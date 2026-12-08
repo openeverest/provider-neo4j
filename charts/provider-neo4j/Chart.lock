@@ -1,6 +1,6 @@
 dependencies:
 - name: neo4j-operator
   repository: oci://ghcr.io/neo4j-partners/charts
-  version: 1.1.0
-digest: sha256:b15221a45d149c902e8ace9f2e896582ca70de7d22f28842ca5f7d12e74e07f5
-generated: "2026-11-20T22:43:29.402416+03:00"
+  version: 1.2.0
+digest: sha256:c31b03ca170fa3911f0a8d4844fced42fc6fab1d52db6977336ee6404f38bb98
+generated: "2026-12-08T18:30:40.531211791Z"

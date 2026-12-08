@@ -30,7 +30,7 @@ Neo4j Enterprise is opt-in (`spec.parameters.edition: enterprise` and
 
 | provider-neo4j | OpenEverest | Neo4j Kubernetes Operator | Kubernetes |
 |---|---|---|---|
-| `0.1.x` | `2.0.0-alpha.1` | `1.1.x` | `1.34`+ |
+| `0.1.x` | `2.0.0-alpha.1` | `1.2.x` | `1.34`+ |
 
 Each row names the exact OpenEverest version: SemVer ranks `2.0.0-dev.N` above
 `2.0.0-alpha.1`, so a range would also claim the developer previews, whose Instance status
@@ -88,12 +88,14 @@ The backup and cluster suites run Neo4j Enterprise under its evaluation license
 
 `make generate` also writes [docs/reference.md](docs/reference.md) from the doc comments of the
 types in [definition/](definition/) (`hack/reference-docs`); it fails if a field has no
-description. Run `make verify` before committing generated files. The pinned Neo4j operator is `v1.1.0`;
+description. Run `make verify` before committing generated files. The pinned Neo4j operator is `v1.2.0`;
 CRDs in `charts/provider-neo4j/crds/` are copied from that version by `make generate`.
 
 Dependabot proposes new operator releases by bumping the subchart in `Chart.yaml`. It cannot
 bump the `replace` directive that pins the operator's API module in `go.mod`, so finish its PR
-by hand: set the same version there, run `go mod tidy` and `make generate`, and commit.
+by hand: set the same version there, run `go mod tidy` and `make generate`, and commit. The
+chart's pre-upgrade hook applies the regenerated CRDs because Helm does not upgrade CRDs from a
+chart's `crds/` directory.
 
 ## License
 
