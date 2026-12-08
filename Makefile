@@ -19,6 +19,10 @@ _IMG_REPO = $(patsubst %:$(_IMG_TAG),%,$(IMG))
 
 # k3d imports IMG into the nodes; set Always to pull it from a registry.
 E2E_IMAGE_PULL_POLICY ?= Never
+# The 1.2 operator migrates live TLS Secret mounts once. Upgrade tests opt in
+# explicitly; normal upgrades are blocked by the pre-upgrade hook until the
+# owner sets this.
+ALLOW_OPERATOR_TLS_MIGRATION_RESTART ?= false
 
 # k3d cluster name (must match dev/k3d_config.yaml metadata.name)
 K3D_CLUSTER_NAME ?= provider-neo4j-test
@@ -91,18 +95,20 @@ generate: manifests operator-crds helm-sync-rbac ## Run all code generation (RBA
 
 .PHONY: operator-crds
 operator-crds: ## Copy the pinned Neo4j operator CRDs into the provider chart.
-	@mkdir -p $(CHART_DIR)/crds
+	@mkdir -p $(CHART_DIR)/crds internal/operatorcrds
 	@OPERATOR_DIR="$$(go list -m -f '{{.Dir}}' github.com/neo4j/neo4j-kubernetes-operator)"; \
 		install -m 0644 "$${OPERATOR_DIR}/config/crd/bases/neo4j.com_neo4js.yaml" $(CHART_DIR)/crds/neo4j.com_neo4js.yaml; \
 		install -m 0644 "$${OPERATOR_DIR}/config/crd/bases/neo4j.com_neo4jbackups.yaml" $(CHART_DIR)/crds/neo4j.com_neo4jbackups.yaml; \
 		install -m 0644 "$${OPERATOR_DIR}/config/crd/bases/neo4j.com_neo4jbackupschedules.yaml" $(CHART_DIR)/crds/neo4j.com_neo4jbackupschedules.yaml; \
 		install -m 0644 "$${OPERATOR_DIR}/config/crd/bases/neo4j.com_neo4jrestores.yaml" $(CHART_DIR)/crds/neo4j.com_neo4jrestores.yaml; \
-		install -m 0644 "$${OPERATOR_DIR}/config/crd/bases/neo4j.com_neo4jstudios.yaml" $(CHART_DIR)/crds/neo4j.com_neo4jstudios.yaml
+		install -m 0644 "$${OPERATOR_DIR}/config/crd/bases/neo4j.com_neo4jstudios.yaml" $(CHART_DIR)/crds/neo4j.com_neo4jstudios.yaml; \
+		install -m 0644 "$${OPERATOR_DIR}/config/crd/bases/neo4j.com_neo4jpasswordrotations.yaml" $(CHART_DIR)/crds/neo4j.com_neo4jpasswordrotations.yaml; \
+		{ for file in $(CHART_DIR)/crds/*.yaml; do printf '%s\n' '---'; cat "$$file"; done; } > internal/operatorcrds/crd.yaml
 
 .PHONY: verify
 verify: ## Verify that generated files are up-to-date (for CI).
 	@$(MAKE) generate
-	@if git diff --quiet -- config/ definition/ $(CHART_DIR)/generated/ $(CHART_DIR)/crds/ docs/ && [ -z "$$(git ls-files --others --exclude-standard -- docs/)" ]; then \
+	@if git diff --quiet -- config/ definition/ internal/operatorcrds/ $(CHART_DIR)/generated/ $(CHART_DIR)/crds/ docs/ && [ -z "$$(git ls-files --others --exclude-standard -- docs/)" ]; then \
 		echo "Generated files are up-to-date."; \
 	else \
 		echo "ERROR: Generated files are out of date. Run 'make generate' and commit the changes."; \
@@ -244,6 +250,7 @@ deploy-provider-e2e: helm-deps ## Deploy the provider with a running Neo4j opera
 		--set image.repository=$(_IMG_REPO) \
 		--set image.tag=$(_IMG_TAG) \
 		--set image.pullPolicy=$(E2E_IMAGE_PULL_POLICY) \
+		--set operator.allowTLSMountMigrationRestart=$(ALLOW_OPERATOR_TLS_MIGRATION_RESTART) \
 		--wait --timeout 5m
 
 ##@ Local Development Cluster
