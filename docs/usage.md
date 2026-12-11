@@ -70,6 +70,12 @@ ALTER DATABASE neo4j SET TOPOLOGY 3 PRIMARIES 2 SECONDARIES
 Run it again after adding members to a pool; on a scale-in, the operator narrows the topology
 itself. Databases you create later get the pools by default.
 
+On a host that supports select items in UI Generator lists, go to **Secondary pools → Analytics →
+Analytics plugins**. Add one entry per plugin: **APOC**, **Graph Data Science** or **Bloom**.
+For example, selecting Graph Data Science writes `spec.components.analytics.parameters.plugins: [gds]`.
+These plugins are installed on analytics members, not on primaries or the read pool. Selecting a
+plugin does not supply a commercial license.
+
 ## Scaling primaries
 
 `spec.components.engine.replicas` scales the primaries between three and more, in odd
