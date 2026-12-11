@@ -432,8 +432,29 @@ spec:
                     int: true
                     min: 1
                     required: true
+                plugins:
+                  fieldParams:
+                    addButtonLabel: Add plugin
+                    helperText: Installed on analytics members only.
+                    label: Analytics plugins
+                  itemTemplate:
+                    fieldParams:
+                      label: Plugin
+                      options:
+                        - label: APOC
+                          value: apoc
+                        - label: Graph Data Science
+                          value: gds
+                        - label: Bloom
+                          value: bloom
+                    uiType: select
+                  path: spec.components.analytics.parameters.plugins
+                  uiType: list
+                  validation:
+                    unique: true
               componentsOrder:
                 - members
+                - plugins
               groupType: toggleable
               label: Analytics
               uiType: group
