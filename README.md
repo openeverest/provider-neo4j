@@ -88,7 +88,9 @@ The backup and cluster suites run Neo4j Enterprise under its evaluation license
 
 `make generate` also writes [docs/reference.md](docs/reference.md) from the doc comments of the
 types in [definition/](definition/) (`hack/reference-docs`); it fails if a field has no
-description. Run `make verify` before committing generated files. The pinned Neo4j operator is `v1.2.0`;
+description. Run `make verify` before committing generated files. It also fails when the chart
+is not stamped with the OpenEverest the provider is built against, which `make generate` writes
+from the core `go.mod` requires. The pinned Neo4j operator is `v1.2.0`;
 CRDs in `charts/provider-neo4j/crds/` are copied from that version by `make generate`.
 
 Dependabot proposes new operator releases by bumping the subchart in `Chart.yaml`. It cannot
