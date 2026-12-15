@@ -99,6 +99,13 @@ by hand: set the same version there, run `go mod tidy` and `make generate`, and 
 chart's pre-upgrade hook applies the regenerated CRDs because Helm does not upgrade CRDs from a
 chart's `crds/` directory.
 
+To release `X.Y.Z`, run `make bump VERSION=X.Y.Z`, which sets `version` and `appVersion` in
+`Chart.yaml` and regenerates the files stamped with the release, commit the result through a
+PR, and once it merges tag `vX.Y.Z` on that commit. A pre-release such as `X.Y.Z-rc1` needs its
+own bump commit. The image build and the release workflow fail when the tagged commit is not
+stamped with the tag's version, and the release also fails when the
+[compatibility table](#compatibility) has no row for the `X.Y.x` series.
+
 ## License
 
 Apache License 2.0. See [LICENSE](LICENSE). Neo4j Community and Enterprise images retain
