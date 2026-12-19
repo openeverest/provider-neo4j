@@ -6,11 +6,11 @@ spec:
   description: |
     An Enterprise cluster of three primaries forms with cluster TLS, a
     PodDisruptionBudget and spread members, replicates a write to every
-    primary, and grows by a read pool without losing data. Admission
-    refuses the primary-count changes the operator cannot perform: from
-    one primary to several, and from several to one. A cluster that
-    provider 0.1.0 created without spread members gets them only once the
-    owner approves the provider upgrade.
+    primary, grows by a read pool, and scales primaries 3 -> 5 -> 3 without
+    losing data. Admission refuses the primary-count changes the operator
+    cannot perform: from one primary to several, and from several to one. A
+    cluster that provider 0.1.0 created without spread members gets them only
+    once the owner approves the provider upgrade.
   catch:
     - script:
         content: kubectl -n $NAMESPACE get instance,neo4j,pods,svc,certificate,pdb -o yaml
@@ -131,6 +131,38 @@ spec:
         - assert:
             timeout: 15m
             file: 20-assert.yaml
+        - script:
+            content: |
+              set -eu
+              count=$(../cypher.sh graph "MATCH (n:E2E) RETURN count(n) AS c" | tail -n 1)
+              test "$count" = 1
+
+    - name: scale-primaries-to-5
+      try:
+        - patch:
+            file: 30-scale-to-5.yaml
+        - assert:
+            timeout: 15m
+            file: 30-assert.yaml
+        - script:
+            content: |
+              set -eu
+              secret=$(kubectl -n $NAMESPACE get instance graph -o jsonpath='{.status.connectionSecretRef.name}')
+              password=$(kubectl -n $NAMESPACE get secret "$secret" -o jsonpath='{.data.password}' | base64 -d)
+              for pod in graph-primary-0 graph-primary-1 graph-primary-2 graph-primary-3 graph-primary-4; do
+                count=$(kubectl -n $NAMESPACE exec "$pod" -- cypher-shell -a bolt+ssc://localhost:7687 \
+                  -u neo4j -p "$password" --access-mode read --format plain \
+                  "MATCH (n:E2E) RETURN count(n) AS c" | tail -n 1)
+                test "$count" = 1
+              done
+
+    - name: scale-primaries-back-to-3
+      try:
+        - patch:
+            file: 40-scale-to-3.yaml
+        - assert:
+            timeout: 15m
+            file: 40-assert.yaml
         - script:
             content: |
               set -eu
