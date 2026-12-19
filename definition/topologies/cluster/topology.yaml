@@ -126,7 +126,23 @@ ui:
               path: spec.components.analytics.replicas
               fieldParams: {label: Analytics members, defaultValue: 1}
               validation: {required: true, min: 1, int: true}
-          componentsOrder: [members]
+            plugins:
+              uiType: list
+              path: spec.components.analytics.parameters.plugins
+              fieldParams:
+                label: Analytics plugins
+                addButtonLabel: Add plugin
+                helperText: Installed on analytics members only.
+              validation: {unique: true}
+              itemTemplate:
+                uiType: select
+                fieldParams:
+                  label: Plugin
+                  options:
+                    - {label: APOC, value: apoc}
+                    - {label: Graph Data Science, value: gds}
+                    - {label: Bloom, value: bloom}
+          componentsOrder: [members, plugins]
         read:
           uiType: group
           groupType: toggleable

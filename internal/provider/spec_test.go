@@ -96,7 +96,8 @@ func TestBuildNeo4jEnterpriseCluster(t *testing.T) {
 			Components: map[string]corev1alpha1.ComponentSpec{
 				common.ComponentEngine: validEngine(),
 				common.ComponentAnalytics: {
-					Replicas: &analyticsReplicas,
+					Replicas:   &analyticsReplicas,
+					Parameters: rawExtension(t, map[string]any{"plugins": []string{"gds", "apoc"}}),
 				},
 				common.ComponentRead: {
 					Replicas: &readReplicas,
@@ -116,6 +117,9 @@ func TestBuildNeo4jEnterpriseCluster(t *testing.T) {
 	require.NotNil(t, got.Spec.Topology.Secondaries)
 	assert.Equal(t, int32(2), got.Spec.Topology.Secondaries.Analytics.Members)
 	assert.Equal(t, int32(1), got.Spec.Topology.Secondaries.Read.Members)
+	assert.Equal(t, []string{"gds", "apoc"}, got.Spec.Topology.Secondaries.Analytics.Plugins)
+	assert.Empty(t, got.Spec.Topology.Secondaries.Read.Plugins)
+	assert.Empty(t, got.Spec.Topology.Primaries.Plugins)
 	require.NotNil(t, got.Spec.Trust.CertManager)
 	assert.Equal(t, "graph-selfsigned", got.Spec.Trust.CertManager.IssuerRef.Name)
 	assert.Equal(t, "graph-cluster-tls", got.Spec.Trust.Certificates.Cluster.SecretName)
