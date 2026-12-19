@@ -1,8 +1,9 @@
 # Provider development with Tilt
 
 This directory contains a [Tilt](https://tilt.dev/) setup for developing
-`provider-neo4j`. It installs the latest released OpenEverest v2 core and
-then builds and deploys this provider, with live-reload on every code change.
+`provider-neo4j`. It installs the OpenEverest v2 core release `go.mod`
+requires and then builds and deploys this provider, with live-reload on every
+code change.
 
 You do **not** need a local checkout of the OpenEverest core.
 
@@ -69,7 +70,7 @@ All settings live in `dev/.env` (see `dev/.env.example`). Common options:
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `INSTALL_OPENEVEREST` | `true` | Install the released OpenEverest core. |
-| `OPENEVEREST_VERSION` | `2.0.0-alpha.1` | Core chart version to install. |
+| `OPENEVEREST_VERSION` | `2.0.0-alpha.2` | Core chart version to install. |
 | `PROVIDER_NAMESPACE` | `provider-system` | Namespace for the provider + operator. The operator ignores Instances created here. |
 | `INSTANCE_NAMESPACE` | `default` | Namespace for test Instances; the `BackupStorage` is created here. |
 | `ENABLE_SEAWEEDFS` | `false` | Deploy SeaweedFS + a `BackupStorage` CR for backups. |
@@ -78,7 +79,7 @@ All settings live in `dev/.env` (see `dev/.env.example`). Common options:
 
 > **Note:** `OPENEVEREST_VERSION` defaults to the exact core version this provider
 > is built for. Don't use a range: SemVer ranks `2.0.0-dev.N` above
-> `2.0.0-alpha.1`, so a range picks a developer preview, and Helm's default
+> `2.0.0-alpha.2`, so a range picks a developer preview, and Helm's default
 > resolution skips pre-releases and installs v1.
 
 ## Developing the core and the provider together
