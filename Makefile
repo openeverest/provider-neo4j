@@ -105,16 +105,30 @@ operator-crds: ## Copy the pinned Neo4j operator CRDs into the provider chart.
 		install -m 0644 "$${OPERATOR_DIR}/config/crd/bases/neo4j.com_neo4jpasswordrotations.yaml" $(CHART_DIR)/crds/neo4j.com_neo4jpasswordrotations.yaml; \
 		{ for file in $(CHART_DIR)/crds/*.yaml; do printf '%s\n' '---'; cat "$$file"; done; } > internal/operatorcrds/crd.yaml
 
+GENERATED_PATHS = config/ definition/ internal/operatorcrds/ $(CHART_DIR)/generated/ $(CHART_DIR)/crds/ docs/ \
+	$(CHART_DIR)/Chart.yaml $(CHART_DIR)/templates/_openeverest_contract.tpl \
+	$(CHART_DIR)/templates/openeverest-compat-check.yaml
+
 .PHONY: verify
-verify: ## Verify that generated files are up-to-date (for CI).
+verify: ## Verify that generated files are up-to-date and the chart is stamped with the OpenEverest it is built against (for CI).
 	@$(MAKE) generate
-	@if git diff --quiet -- config/ definition/ internal/operatorcrds/ $(CHART_DIR)/generated/ $(CHART_DIR)/crds/ docs/ && [ -z "$$(git ls-files --others --exclude-standard -- docs/)" ]; then \
+	@if [ -z "$$(git status --porcelain -- $(GENERATED_PATHS))" ]; then \
 		echo "Generated files are up-to-date."; \
 	else \
 		echo "ERROR: Generated files are out of date. Run 'make generate' and commit the changes."; \
-		git diff -- config/ definition/ $(CHART_DIR)/generated/ $(CHART_DIR)/crds/ docs/; \
+		git status --short -- $(GENERATED_PATHS); \
+		git diff -- $(GENERATED_PATHS); \
 		exit 1; \
 	fi
+	go tool provider-sdk verify --chart-dir $(CHART_DIR)
+
+##@ Release
+
+.PHONY: bump
+bump: yq ## Set the provider release to VERSION in Chart.yaml and regenerate; commit the result, then tag vVERSION.
+	@if [ -z "$(VERSION)" ]; then echo "Usage: make bump VERSION=X.Y.Z"; exit 1; fi
+	$(YQ) -i '.version = "$(VERSION)" | .appVersion = "$(VERSION)"' $(CHART_DIR)/Chart.yaml
+	@$(MAKE) generate
 
 ##@ Build
 

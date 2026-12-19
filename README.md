@@ -88,7 +88,9 @@ The backup and cluster suites run Neo4j Enterprise under its evaluation license
 
 `make generate` also writes [docs/reference.md](docs/reference.md) from the doc comments of the
 types in [definition/](definition/) (`hack/reference-docs`); it fails if a field has no
-description. Run `make verify` before committing generated files. The pinned Neo4j operator is `v1.2.0`;
+description. Run `make verify` before committing generated files. It also fails when the chart
+is not stamped with the OpenEverest the provider is built against, which `make generate` writes
+from the core `go.mod` requires. The pinned Neo4j operator is `v1.2.0`;
 CRDs in `charts/provider-neo4j/crds/` are copied from that version by `make generate`.
 
 Dependabot proposes new operator releases by bumping the subchart in `Chart.yaml`. It cannot
@@ -96,6 +98,13 @@ bump the `replace` directive that pins the operator's API module in `go.mod`, so
 by hand: set the same version there, run `go mod tidy` and `make generate`, and commit. The
 chart's pre-upgrade hook applies the regenerated CRDs because Helm does not upgrade CRDs from a
 chart's `crds/` directory.
+
+To release `X.Y.Z`, run `make bump VERSION=X.Y.Z`, which sets `version` and `appVersion` in
+`Chart.yaml` and regenerates the files stamped with the release, commit the result through a
+PR, and once it merges tag `vX.Y.Z` on that commit. A pre-release such as `X.Y.Z-rc1` needs its
+own bump commit. The image build and the release workflow fail when the tagged commit is not
+stamped with the tag's version, and the release also fails when the
+[compatibility table](#compatibility) has no row for the `X.Y.x` series.
 
 ## License
 

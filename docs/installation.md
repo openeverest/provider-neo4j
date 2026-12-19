@@ -8,6 +8,11 @@
 - cert-manager for the default TLS setup
 - A default StorageClass, unless every Instance selects one explicitly
 
+Each chart also names the OpenEverest it is built for, in the `openeverest.io/contract-version`
+annotation of its `Chart.yaml`, which `make generate` writes. A Helm install on an OpenEverest
+that does not serve that version fails, and a build applied any other way waits, unready,
+until OpenEverest serves it; see [OpenEverest compatibility check](#openeverest-compatibility-check).
+
 ## Install
 
 The provider chart bundles the Neo4j operator chart and the pinned operator CRDs. Install a
@@ -58,6 +63,29 @@ operator:
 An Instance in a namespace the operator does not watch gets no pods and no error. The upstream
 controller never watches its own namespace, so do not create Instances in the release
 namespace.
+
+### OpenEverest compatibility check
+
+With Helm or Flux, the install fails, before anything is applied, when the OpenEverest in the
+cluster does not serve the OpenEverest the chart is built for, and the error names the
+OpenEverest it needs. Argo CD, and any tool that applies pre-rendered manifests, renders the
+chart without reading the cluster, so that check passes there. Whichever tool applies it, a
+new build of the provider that the installed OpenEverest does not support stays running but
+unready until OpenEverest does, with a Warning Event on the `Provider` that says why
+(`kubectl describe provider neo4j`). Under the chart's default `RollingUpdate` strategy, the
+previous build, if any, keeps serving meanwhile.
+
+To install anyway, set `compatibility.acknowledge.coreVersion` to the OpenEverest version the
+cluster runs, which the error also names. The chart writes it on the `Provider`, its
+`BackupClass` and the presets as `openeverest.io/compatibility-acknowledged`, and the provider
+reads it on its `Provider` at startup, so it lets a held build start too. It holds on that
+release and on later ones that keep its contract, such as its patch releases, and expires with
+the first OpenEverest release that changes the contract, which is checked again.
+
+The chart sets no annotation for any tool itself: `openeverest.annotations` adds annotations
+to the `Provider`, its `BackupClass` and the presets, such as
+`argocd.argoproj.io/sync-wave: "-1"` to have Argo CD apply them before the provider's
+`Deployment` and the bundled operator.
 
 ## Presets
 
