@@ -201,5 +201,9 @@ operator:
   # -- Namespaces to watch instead. Needs clusterWide: false, and must not
   # include the release namespace.
   watchNamespaces: []
+  # -- Explicitly allow the one-time Pod restart caused by upgrading an operator from 1.1 to 1.2
+  # with TLS enabled. The 1.2.0 chart migrates TLS Secret mounts. A pre-upgrade hook blocks until
+  # this is true; fresh installs do not need it. Keep enabled for subsequent Helm upgrades if desired.
+  allowTLSMountMigrationRestart: false
   webhook:
     enabled: false

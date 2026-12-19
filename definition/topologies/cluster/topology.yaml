@@ -55,6 +55,8 @@ ui:
           path: spec.parameters.licenseAcceptance
           fieldParams:
             label: Enterprise license
+            helperText: Evaluation is selected by default. Choose Production when using a production Neo4j Enterprise license.
+            defaultValue: eval
             options:
               - {label: Production, value: "yes"}
               - {label: Evaluation, value: eval}

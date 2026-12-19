@@ -4,8 +4,9 @@ metadata:
   name: e2e-upgrade
 spec:
   description: |
-    A provider upgrade restarts nothing until the owner approves. A standalone
-    created by the previous release keeps its pod when this build takes over.
+    The Neo4j 1.2 operator migration requires one explicitly approved TLS Pod
+    rollout; the test opts into that one-time change and verifies the data. The
+    provider's own desired Neo4j spec remains held until the owner approves.
     When a release would change the Neo4j resource, the change waits on
     status.pendingMaintenance and the pod keeps running until the owner
     approves the action.
@@ -60,7 +61,9 @@ spec:
                 -o jsonpath='{.items[0].metadata.uid}' > /tmp/$NAMESPACE-pod
         - script:
             timeout: 6m
-            content: make -C "$PROVIDER_ROOT_PATH" deploy-provider-e2e
+            content: |
+              ALLOW_OPERATOR_TLS_MIGRATION_RESTART=true \
+                make -C "$PROVIDER_ROOT_PATH" deploy-provider-e2e
         # The annotation shows that this build has applied the Neo4j.
         - script:
             timeout: 3m
@@ -85,8 +88,10 @@ spec:
               pod=$(kubectl -n $NAMESPACE get pod -l app.kubernetes.io/instance=graph -o jsonpath='{.items[0].metadata.uid}')
               restarts=$(kubectl -n $NAMESPACE get pod -l app.kubernetes.io/instance=graph \
                 -o jsonpath='{.items[0].status.containerStatuses[0].restartCount}')
-              test "$pod" = "$(cat /tmp/$NAMESPACE-pod)"
+              test "$pod" != "$(cat /tmp/$NAMESPACE-pod)"
               test "$restarts" = 0
+              count=$(../cypher.sh graph "MATCH (n:E2E) RETURN count(n) AS c" | tail -n 1)
+              test "$count" = 1
 
     # Make the Neo4j look as if an earlier release had applied it with a
     # different CPU limit. The operator rolls the pod onto that state; then
