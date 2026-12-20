@@ -1,0 +1,86 @@
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: e2e-backup-volume-snapshot
+spec:
+  description: |
+    A Community standalone backs up as a CSI VolumeSnapshot of its data volume.
+    A new Instance seeded from the Backup starts with the data as of the
+    snapshot and its own credentials. Deleting the Backup under the Delete
+    policy deletes the snapshot. Needs a CSI driver that takes snapshots
+    (see the install-csi-snapshots Make target).
+  catch:
+    - script:
+        content: kubectl -n $NAMESPACE get instance,neo4j,backup,restore,volumesnapshot,pvc,pods,jobs -o yaml
+    - script:
+        content: kubectl -n $NAMESPACE get events --sort-by=.lastTimestamp | tail -40
+    - podLogs:
+        namespace: provider-system
+        selector: app.kubernetes.io/name=provider-neo4j
+        tail: 100
+    - podLogs:
+        namespace: provider-system
+        selector: app.kubernetes.io/name=neo4j-operator
+        tail: 100
+  steps:
+    - name: provider-and-operator-running
+      try:
+        - assert:
+            file: 00-assert.yaml
+
+    - name: csi-snapshots-available
+      try:
+        - assert:
+            file: 10-assert.yaml
+
+    - name: create-instance
+      try:
+        - apply:
+            file: 20-create-instance.yaml
+        - assert:
+            timeout: 10m
+            file: 20-assert.yaml
+
+    - name: back-up
+      try:
+        - script:
+            content: |
+              ../cypher.sh source "CREATE (:E2E {v: 1})"
+        - apply:
+            file: 30-create-backup.yaml
+        - assert:
+            timeout: 5m
+            file: 30-assert.yaml
+
+    - name: seed-new-instance
+      try:
+        - script:
+            content: |
+              # Written after the snapshot: the seeded Instance must not have it.
+              ../cypher.sh source "CREATE (:E2E {v: 2})"
+        - apply:
+            file: 40-create-seeded-instance.yaml
+        - assert:
+            timeout: 10m
+            file: 40-assert.yaml
+        - script:
+            content: |
+              set -eu
+              # cypher.sh logs in with the seeded Instance's own credentials.
+              count=$(../cypher.sh seeded "MATCH (n:E2E) RETURN count(n) AS c" | tail -n 1)
+              test "$count" = 1
+              source=$(kubectl -n $NAMESPACE get instance source -o jsonpath='{.status.connectionSecretRef.name}')
+              seeded=$(kubectl -n $NAMESPACE get instance seeded -o jsonpath='{.status.connectionSecretRef.name}')
+              test "$(kubectl -n $NAMESPACE get secret "$source" -o jsonpath='{.data.password}')" != \
+                "$(kubectl -n $NAMESPACE get secret "$seeded" -o jsonpath='{.data.password}')"
+
+    - name: delete-backup
+      try:
+        - delete:
+            ref:
+              apiVersion: backup.openeverest.io/v1alpha1
+              kind: Backup
+              name: snap
+        - error:
+            timeout: 2m
+            file: 50-error.yaml

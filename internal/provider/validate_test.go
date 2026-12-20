@@ -29,6 +29,15 @@ func TestValidate(t *testing.T) {
 			want:    []string{"spec.monitoring.sources.metrics.policy"},
 		},
 		{fixture: "testdata/validate/enterprise-metrics-always.yaml"},
+		{fixture: "testdata/validate/community-volume-snapshot.yaml"},
+		{
+			fixture: "testdata/validate/community-backup-storage.yaml",
+			want:    []string{"spec.backup.storages"},
+		},
+		{
+			fixture: "testdata/validate/cluster-volume-snapshot-schedules.yaml",
+			want:    []string{"spec.backup.volumeSnapshot", "spec.backup.volumeSnapshot.schedules"},
+		},
 	}
 
 	for _, tt := range tests {

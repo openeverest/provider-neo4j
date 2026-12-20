@@ -78,13 +78,16 @@ make test-e2e-cluster                 # every suite, or one of:
 make test-e2e-cluster-standalone      # default TLS, version upgrade, LoadBalancer
 make test-e2e-cluster-tls             # issuer, additionalNames maintenance, TLS rules
 make test-e2e-cluster-backup-restore  # backup, in-place restore, seeding a new Instance
+make test-e2e-cluster-backup-volume-snapshot  # Community snapshot backup, seeding a new Instance
 make test-e2e-cluster-cluster         # three primaries, adding a read pool, primary-count rules
 make test-e2e-cluster-credentials     # changing the password in the user Secret
 make test-e2e-cluster-upgrade         # provider upgrade waits for maintenance approval
 ```
 
 The backup and cluster suites run Neo4j Enterprise under its evaluation license
-(`licenseAcceptance: eval`).
+(`licenseAcceptance: eval`). The volume snapshot suite runs Community and first installs
+csi-driver-host-path and the snapshot-controller (`make install-csi-snapshots`), because the
+volume must be on a CSI driver that takes snapshots.
 
 `make generate` also writes [docs/reference.md](docs/reference.md) from the doc comments of the
 types in [definition/](definition/) (`hack/reference-docs`); it fails if a field has no

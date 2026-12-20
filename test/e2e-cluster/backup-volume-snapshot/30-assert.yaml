@@ -1,0 +1,21 @@
+apiVersion: backup.openeverest.io/v1alpha1
+kind: Backup
+metadata:
+  name: snap
+status:
+  state: Succeeded
+  operatorBackupRef:
+    group: snapshot.storage.k8s.io
+    kind: VolumeSnapshot
+    name: snap
+---
+apiVersion: snapshot.storage.k8s.io/v1
+kind: VolumeSnapshot
+metadata:
+  name: snap
+spec:
+  volumeSnapshotClassName: csi-hostpath-snapclass
+  source:
+    persistentVolumeClaimName: data-source-server-0
+status:
+  readyToUse: true

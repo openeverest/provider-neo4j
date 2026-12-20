@@ -151,6 +151,15 @@ jobs:
       suite: e2e-backup-restore
     secrets: inherit
 
+  test-e2e-cluster-backup-volume-snapshot:
+    name: E2E Cluster / volume snapshot backup
+    needs: [lint, build, verify]
+    uses: ./.github/workflows/e2e-cluster-test.yaml
+    with:
+      make_target: test-e2e-cluster-backup-volume-snapshot
+      suite: e2e-backup-volume-snapshot
+    secrets: inherit
+
   test-e2e-cluster-cluster:
     name: E2E Cluster / cluster
     needs: [lint, build, verify]

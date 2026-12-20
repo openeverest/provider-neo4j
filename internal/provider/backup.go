@@ -294,6 +294,9 @@ func backupRetention(in *corev1alpha1.BackupScheduleRetention) (*neo4jv1.BackupR
 }
 
 func (p *Provider) SyncBackup(c *controller.Context, backup *backupv1alpha1.Backup) (controller.BackupExecutionStatus, error) {
+	if backup.Spec.VolumeSnapshot != nil {
+		return syncVolumeSnapshotBackup(c, backup)
+	}
 	current := &neo4jv1.Neo4jBackup{}
 	err := c.Get(current, backup.Name)
 	if err != nil && !apierrors.IsNotFound(err) {
@@ -397,6 +400,9 @@ func (p *Provider) SyncRestore(c *controller.Context, restore *backupv1alpha1.Re
 			return *wait, nil
 		}
 		return controller.RestoreExecutionStatus{}, err
+	}
+	if source.Spec.VolumeSnapshot != nil {
+		return syncVolumeSnapshotRestore(c, restore, source)
 	}
 	params := neobackup.Neo4jRestoreParameters{}
 	_ = decodeRaw(restore.Spec.Parameters, &params)
@@ -514,6 +520,9 @@ func sourceBackup(c *controller.Context, restore *backupv1alpha1.Restore) (*back
 }
 
 func (p *Provider) CleanupBackup(c *controller.Context, backup *backupv1alpha1.Backup) (bool, error) {
+	if backup.Spec.VolumeSnapshot != nil {
+		return cleanupVolumeSnapshotBackup(c, backup)
+	}
 	obj := &neo4jv1.Neo4jBackup{}
 	err := c.Get(obj, backup.Name)
 	if apierrors.IsNotFound(err) {
