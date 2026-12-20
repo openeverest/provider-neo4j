@@ -185,6 +185,12 @@ func TestSyncBackupVolumeSnapshotBlocked(t *testing.T) {
 			mutate: func(*corev1alpha1.Instance) {},
 			want:   backupv1alpha1.BackupStatePending,
 		},
+		{
+			name:    "the data volume is not bound yet",
+			mutate:  func(*corev1alpha1.Instance) {},
+			objects: []client.Object{unboundDataPVC()},
+			want:    backupv1alpha1.BackupStatePending,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -202,6 +208,12 @@ func TestSyncBackupVolumeSnapshotBlocked(t *testing.T) {
 			assert.True(t, apierrors.IsNotFound(err), "no snapshot is taken: %v", err)
 		})
 	}
+}
+
+func unboundDataPVC() *corev1.PersistentVolumeClaim {
+	pvc := boundDataPVC()
+	pvc.Status.Phase = corev1.ClaimPending
+	return pvc
 }
 
 func TestCleanupBackupFollowsDeletionPolicy(t *testing.T) {
@@ -356,9 +368,16 @@ func TestSyncRestoreFromVolumeSnapshot(t *testing.T) {
 	inPlace := seed.DeepCopy()
 	inPlace.Name = "rollback"
 	inPlace.OwnerReferences = nil
-	c, _ := snapshotContext(t, in, succeededSnapshotBackup(), prepared, seed, inPlace)
+	preparing := prepared.DeepCopy()
+	delete(preparing.Annotations, seedPreparedAnnotation)
+	c, _ := snapshotContext(t, in, succeededSnapshotBackup(), preparing, seed)
 
 	status, err := (&Provider{}).SyncRestore(c, seed)
+	require.NoError(t, err)
+	assert.Equal(t, backupv1alpha1.RestoreStateRunning, status.State, "a volume still being prepared is not a failure: %s", status.Message)
+
+	c, _ = snapshotContext(t, in, succeededSnapshotBackup(), prepared, seed, inPlace)
+	status, err = (&Provider{}).SyncRestore(c, seed)
 	require.NoError(t, err)
 	assert.Equal(t, backupv1alpha1.RestoreStateSucceeded, status.State, status.Message)
 

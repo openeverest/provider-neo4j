@@ -322,11 +322,16 @@ func syncVolumeSnapshotRestore(c *controller.Context, restore *backupv1alpha1.Re
 		}
 		return controller.RestoreExecutionStatus{}, fmt.Errorf("get data volume: %w", err)
 	}
-	if pvc.Annotations[seedBackupAnnotation] != source.Name || pvc.Annotations[seedPreparedAnnotation] != "true" {
+	if pvc.Annotations[seedBackupAnnotation] != source.Name {
 		return controller.RestoreExecutionStatus{
 			State: backupv1alpha1.RestoreStateFailed,
 			Message: fmt.Sprintf("data volume %q was not created from Backup %q; delete the Instance and its data volume, then create it again",
 				pvc.Name, source.Name),
+		}, nil
+	}
+	if pvc.Annotations[seedPreparedAnnotation] != "true" {
+		return controller.RestoreExecutionStatus{
+			State: backupv1alpha1.RestoreStateRunning, Message: "preparing the data volume created from the snapshot",
 		}, nil
 	}
 	now := metav1.Now()

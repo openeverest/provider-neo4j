@@ -35,6 +35,10 @@ func TestValidate(t *testing.T) {
 			want:    []string{"spec.backup.storages"},
 		},
 		{
+			fixture: "testdata/validate/community-backup-no-volume-snapshot.yaml",
+			want:    []string{"spec.backup.volumeSnapshot"},
+		},
+		{
 			fixture: "testdata/validate/cluster-volume-snapshot-schedules.yaml",
 			want:    []string{"spec.backup.volumeSnapshot", "spec.backup.volumeSnapshot.schedules"},
 		},
