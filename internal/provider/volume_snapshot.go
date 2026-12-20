@@ -37,6 +37,9 @@ const (
 	volumeSnapshotVersion = "v1"
 	volumeSnapshotKind    = "VolumeSnapshot"
 
+	// snapshotBackupAnnotation names the Backup a VolumeSnapshot was taken
+	// for; only such snapshots are deleted with their Backup.
+	snapshotBackupAnnotation = "openeverest.io/backup"
 	// seedBackupAnnotation names the Backup a data volume was created from.
 	seedBackupAnnotation = "openeverest.io/seeded-from-backup"
 	// seedPreparedAnnotation marks a seeded data volume ready for Neo4j to
@@ -222,8 +225,10 @@ func createVolumeSnapshot(c *controller.Context, backup *backupv1alpha1.Backup) 
 	vs.SetLabels(map[string]string{
 		"app.kubernetes.io/instance":   c.Name(),
 		"app.kubernetes.io/managed-by": "everest",
-		"openeverest.io/backup":        backup.Name,
 	})
+	// An annotation, not a label: a Backup name can be longer than a label
+	// value may be.
+	vs.SetAnnotations(map[string]string{snapshotBackupAnnotation: backup.Name})
 	spec := map[string]any{
 		"source": map[string]any{"persistentVolumeClaimName": dataPVCName(c.Name())},
 	}
@@ -289,7 +294,7 @@ func cleanupVolumeSnapshotBackup(c *controller.Context, backup *backupv1alpha1.B
 	if err != nil {
 		return false, fmt.Errorf("get VolumeSnapshot for cleanup: %w", err)
 	}
-	if vs.GetLabels()["openeverest.io/backup"] != backup.Name {
+	if vs.GetAnnotations()[snapshotBackupAnnotation] != backup.Name {
 		// Not one this provider took for the Backup: leave it.
 		return true, nil
 	}

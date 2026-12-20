@@ -144,6 +144,10 @@ func TestSyncBackupTakesVolumeSnapshot(t *testing.T) {
 	class, _, _ := unstructured.NestedString(vs.Object, "spec", "volumeSnapshotClassName")
 	assert.Equal(t, "csi-snapclass", class)
 	assert.Empty(t, vs.GetOwnerReferences(), "the deletion policy, not garbage collection, decides the snapshot's fate")
+	assert.Equal(t, "snap", vs.GetAnnotations()[snapshotBackupAnnotation])
+	for key, value := range vs.GetLabels() {
+		assert.NotEqual(t, "snap", value, "label %s: a Backup name can exceed the 63-character label limit", key)
+	}
 
 	require.NoError(t, unstructured.SetNestedField(vs.Object, true, "status", "readyToUse"))
 	require.NoError(t, unstructured.SetNestedField(vs.Object, "2Gi", "status", "restoreSize"))
@@ -227,7 +231,7 @@ func TestCleanupBackupFollowsDeletionPolicy(t *testing.T) {
 			vs := newVolumeSnapshot()
 			vs.SetName("snap")
 			vs.SetNamespace("db")
-			vs.SetLabels(map[string]string{"openeverest.io/backup": "snap"})
+			vs.SetAnnotations(map[string]string{snapshotBackupAnnotation: "snap"})
 			c, cl := snapshotContext(t, snapshotInstance(t, ""), backup, vs)
 
 			done, err := (&Provider{}).CleanupBackup(c, backup)
@@ -246,6 +250,21 @@ func TestCleanupBackupFollowsDeletionPolicy(t *testing.T) {
 			assert.True(t, done)
 		})
 	}
+}
+
+func TestCleanupBackupLeavesForeignSnapshot(t *testing.T) {
+	t.Parallel()
+	backup := snapshotBackup("snap", backupv1alpha1.BackupDeletionPolicyDelete)
+	vs := newVolumeSnapshot()
+	vs.SetName("snap")
+	vs.SetNamespace("db")
+	c, cl := snapshotContext(t, snapshotInstance(t, ""), backup, vs)
+
+	done, err := (&Provider{}).CleanupBackup(c, backup)
+	require.NoError(t, err)
+	assert.True(t, done)
+	assert.NoError(t, cl.Get(context.Background(), client.ObjectKey{Namespace: "db", Name: "snap"}, newVolumeSnapshot()),
+		"a snapshot not taken for the Backup is not deleted with it")
 }
 
 func readySnapshot(name, restoreSize string) *unstructured.Unstructured {
