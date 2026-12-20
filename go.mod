@@ -9,6 +9,7 @@ require (
 	github.com/neo4j/neo4j-go-driver/v5 v5.28.0
 	github.com/neo4j/neo4j-kubernetes-operator v0.0.0
 	github.com/openeverest/openeverest/v2 v2.0.0-alpha.2
+	github.com/robfig/cron/v3 v3.0.1
 	github.com/stretchr/testify v1.12.1
 	k8s.io/api v0.37.4
 	k8s.io/apiextensions-apiserver v0.37.4

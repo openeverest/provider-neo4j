@@ -236,9 +236,14 @@ func validateVolumeSnapshot(in *corev1alpha1.Instance) field.ErrorList {
 		errs = append(errs, field.Forbidden(path,
 			"volume snapshot backups need the standalone topology: the members of a cluster cannot be snapshotted at one point in time"))
 	}
-	if len(in.Spec.Backup.VolumeSnapshot.Schedules) > 0 {
-		errs = append(errs, field.Forbidden(path.Child("schedules"),
-			"scheduled volume snapshot backups are not supported yet: create Backups with spec.volumeSnapshot"))
+	for i, schedule := range in.Spec.Backup.VolumeSnapshot.Schedules {
+		if _, err := cronParser.Parse(schedule.Cron); err != nil {
+			errs = append(errs, field.Invalid(path.Child("schedules").Index(i).Child("cron"), schedule.Cron,
+				"must be a cron expression of five fields: "+err.Error()))
+		}
+		if _, err := backupRetention(schedule.Retention); err != nil {
+			errs = append(errs, field.Invalid(path.Child("schedules").Index(i).Child("retention"), schedule.Retention, err.Error()))
+		}
 	}
 	return errs
 }

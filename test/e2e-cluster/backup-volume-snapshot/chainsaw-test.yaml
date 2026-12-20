@@ -7,7 +7,8 @@ spec:
     A Community standalone backs up as a CSI VolumeSnapshot of its data volume.
     A new Instance seeded from the Backup starts with the data as of the
     snapshot and its own credentials. Deleting the Backup under the Delete
-    policy deletes the snapshot. Needs a CSI driver that takes snapshots
+    policy deletes the snapshot. A schedule takes Backups on its own and
+    deletes those past its retention, with their snapshots. Needs a CSI driver that takes snapshots
     (see the install-csi-snapshots Make target).
   catch:
     - script:
@@ -84,3 +85,34 @@ spec:
         - error:
             timeout: 2m
             file: 50-error.yaml
+
+    - name: schedule
+      try:
+        - patch:
+            file: 60-schedule.yaml
+        - script:
+            timeout: 8m
+            content: |
+              set -eu
+              # Every two minutes, keeping one: the second run must replace
+              # the first, and take the first's snapshot with it.
+              scheduled() {
+                kubectl -n $NAMESPACE get backup -o jsonpath='{range .items[?(@.spec.scheduleName=="every-two-minutes")]}{.metadata.name}={.status.state}{"\n"}{end}'
+              }
+              first=""
+              for _ in $(seq 1 90); do
+                runs=$(scheduled)
+                if [ -z "$first" ]; then
+                  first=$(echo "$runs" | grep '=Succeeded$' | head -n 1 | cut -d= -f1)
+                elif [ "$(echo "$runs" | grep -c .)" = 1 ] && echo "$runs" | grep -q '=Succeeded$' \
+                  && ! echo "$runs" | grep -q "^$first=" \
+                  && ! kubectl -n $NAMESPACE get volumesnapshot "$first" >/dev/null 2>&1; then
+                  echo "$first was replaced by $runs"
+                  exit 0
+                fi
+                sleep 5
+              done
+              echo "first run: ${first:-none}; scheduled Backups now:"; scheduled
+              exit 1
+        - assert:
+            file: 60-assert.yaml

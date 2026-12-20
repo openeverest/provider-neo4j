@@ -119,4 +119,40 @@ credentials and server identity, and with the source's `neo4j` database. Only `n
 restored: the new `system` database does not know other databases. The snapshot must be in
 the new Instance's namespace and on a storage class of the same CSI driver.
 
-Volume snapshots do not support `schedules` yet.
+### Scheduled snapshots
+
+The operator does not schedule volume snapshots, so the provider does. List the schedules
+under `volumeSnapshot`:
+
+```yaml
+spec:
+  backup:
+    volumeSnapshot:
+      schedules:
+        - name: hourly
+          enabled: true
+          cron: "0 * * * *"
+          retention:
+            type: count      # keep the 24 newest successful snapshots
+            count: 24
+        - name: weekly
+          enabled: true
+          cron: "CRON_TZ=Europe/Berlin 0 3 * * 0"
+          retention:
+            type: time       # keep four weeks: Nd, Nw (7 days) or Nm (30 days)
+            duration: 4w
+```
+
+- `cron` takes five fields (or `@daily` and the like) in UTC, unless it starts with
+  `CRON_TZ=<zone>`.
+- Each run is a `Backup` named `<instance>-<schedule>-<YYYYMMDDHHMM>` (UTC fire time), with
+  `spec.scheduleName` set and `deletionPolicy: Delete`. Delete it, or change its policy to
+  `Retain`, like any other Backup.
+- A run is skipped while the schedule's previous Backup has not finished.
+- Runs missed while the provider was down, the Instance was stopped or the schedule was
+  disabled are not all made up: one run is taken as soon as possible. A new schedule starts at
+  its next fire time.
+- Retention deletes the schedule's finished Backups, and their snapshots, past the count or
+  the window. Only successful Backups count towards it, failed runs are kept while they are
+  newer than the oldest kept success, and the newest successful Backup is always kept.
+  Without `retention`, every snapshot is kept.
