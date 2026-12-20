@@ -20,6 +20,7 @@ import (
 	backupv1alpha1 "github.com/openeverest/openeverest/v2/api/backup/v1alpha1"
 	commonv1alpha1 "github.com/openeverest/openeverest/v2/api/common/v1alpha1"
 	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
+	monitoringv1alpha1 "github.com/openeverest/openeverest/v2/api/monitoring/v1alpha1"
 	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
 
 	"github.com/openeverest/provider-neo4j/definition"
@@ -34,12 +35,12 @@ func snapshotInstance(t *testing.T, className string) *corev1alpha1.Instance {
 		ObjectMeta: metav1.ObjectMeta{Name: "graph", Namespace: "db", UID: "graph-uid"},
 		Spec: corev1alpha1.InstanceSpec{
 			ProviderRef: commonv1alpha1.ObjectRef{Name: common.ProviderName},
-			Topology:    &corev1alpha1.Topology{Type: common.TopologyStandalone},
+			Topology:    &corev1alpha1.TopologySpec{Type: common.TopologyStandalone},
 			Parameters: rawExtension(t, definition.Parameters{
 				TLS: &definition.TLSParameters{Mode: definition.TLSModeDisabled},
 			}),
 			Components: map[string]corev1alpha1.ComponentSpec{common.ComponentEngine: engine},
-			Backup: &corev1alpha1.InstanceBackup{
+			Backup: &corev1alpha1.InstanceBackupSpec{
 				Enabled:        true,
 				ClassRef:       commonv1alpha1.ObjectRef{Name: "neo4j-backup"},
 				VolumeSnapshot: &corev1alpha1.InstanceBackupVolumeSnapshot{ClassName: className},
@@ -98,6 +99,7 @@ func snapshotContext(t *testing.T, instance *corev1alpha1.Instance, objects ...c
 	require.NoError(t, corev1alpha1.AddToScheme(scheme))
 	require.NoError(t, backupv1alpha1.AddToScheme(scheme))
 	require.NoError(t, neo4jv1.AddToScheme(scheme))
+	require.NoError(t, monitoringv1alpha1.AddToScheme(scheme))
 	for _, gvk := range []struct{ kind, list string }{
 		{volumeSnapshotKind, volumeSnapshotKind + "List"},
 		{volumeSnapshotClassGVK.Kind, volumeSnapshotClassGVK.Kind + "List"},
