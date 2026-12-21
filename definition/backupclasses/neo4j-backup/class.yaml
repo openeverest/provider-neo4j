@@ -1,9 +1,15 @@
-displayName: Neo4j Enterprise Backup
+displayName: Neo4j Backup
 description: |
-  Online backups and restores managed by the Neo4j Kubernetes Operator.
-  Neo4j backup and Prometheus metrics require Enterprise edition and explicit
-  license acceptance.
+  Online backups to object storage and restores managed by the Neo4j
+  Kubernetes Operator, which require Enterprise edition and explicit license
+  acceptance; and CSI volume snapshots of a standalone server's data volume,
+  on Community and Enterprise, restored into a new Instance.
 supportsImport: true
+# A volume snapshot backup is a VolumeSnapshot of the standalone server's data
+# volume. An Instance may choose the VolumeSnapshotClass; unset uses the CSI
+# driver's default.
+volumeSnapshot:
+  className: Supported
 backupStorageClasses:
   - name: s3
     authModes: [AccessKey]

@@ -39,6 +39,7 @@ func (p *Provider) Validate(in controller.ValidationInput) controller.Validation
 	errs = append(errs, validateComponents(in.Instance, edition)...)
 	errs = append(errs, validateDataSource(in.Instance)...)
 	errs = append(errs, validateBackupSchedules(in.Instance)...)
+	errs = append(errs, validateVolumeSnapshot(in.Instance)...)
 	errs = append(errs, validateTransitions(in.Instance, in.Old, params)...)
 	return controller.ValidationResult{Errors: errs}
 }
@@ -89,8 +90,14 @@ func validateEdition(in *corev1alpha1.Instance, edition definition.Edition, para
 		}))
 	}
 	if edition == definition.EditionCommunity && in.Spec.Backup != nil && in.Spec.Backup.Enabled {
-		errs = append(errs, field.Forbidden(field.NewPath("spec", "backup", "enabled"),
-			"online backup is an Enterprise feature"))
+		backupPath := field.NewPath("spec", "backup")
+		if len(in.Spec.Backup.Storages) > 0 {
+			errs = append(errs, field.Forbidden(backupPath.Child("storages"),
+				"online backup to a storage is an Enterprise feature: Community takes volume snapshot backups, set spec.backup.volumeSnapshot"))
+		} else if in.Spec.Backup.VolumeSnapshot == nil {
+			errs = append(errs, field.Required(backupPath.Child("volumeSnapshot"),
+				"Community takes only volume snapshot backups"))
+		}
 	}
 	if edition == definition.EditionCommunity && in.GetMetricsSourcePolicy() == corev1alpha1.MonitoringSourcePolicyAlways {
 		errs = append(errs, field.Forbidden(field.NewPath("spec", "monitoring", "sources", "metrics", "policy"),
@@ -213,6 +220,25 @@ func validateBackupSchedules(in *corev1alpha1.Instance) field.ErrorList {
 					params.IncrementalSchedule, "must be a cron expression of five fields"))
 			}
 		}
+	}
+	return errs
+}
+
+// validateVolumeSnapshot keeps volume snapshot backups to what one snapshot
+// of one data volume can hold consistently: a standalone server.
+func validateVolumeSnapshot(in *corev1alpha1.Instance) field.ErrorList {
+	if in.Spec.Backup == nil || in.Spec.Backup.VolumeSnapshot == nil {
+		return nil
+	}
+	path := field.NewPath("spec", "backup", "volumeSnapshot")
+	var errs field.ErrorList
+	if in.GetTopologyType() != common.TopologyStandalone {
+		errs = append(errs, field.Forbidden(path,
+			"volume snapshot backups need the standalone topology: the members of a cluster cannot be snapshotted at one point in time"))
+	}
+	if len(in.Spec.Backup.VolumeSnapshot.Schedules) > 0 {
+		errs = append(errs, field.Forbidden(path.Child("schedules"),
+			"scheduled volume snapshot backups are not supported yet: create Backups with spec.volumeSnapshot"))
 	}
 	return errs
 }

@@ -65,7 +65,8 @@ Helm chart template    ──▶  .Files.Get "generated/provider-spec.yaml"
 
 Run `make generate` to regenerate all generated files.
 
-Community defaults to `standalone`; it cannot use cluster, backup or Prometheus.
+Community defaults to `standalone`; it cannot use cluster or Prometheus, and backs up only
+as volume snapshots (`spec.backup.volumeSnapshot`).
 Enterprise is explicit and requires `spec.parameters.licenseAcceptance` (`yes` or
 `eval`). This provider records the operator's acknowledgement field; it does not
 store or provision a commercial Neo4j license.

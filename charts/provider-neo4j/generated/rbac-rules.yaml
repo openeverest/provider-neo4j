@@ -9,6 +9,16 @@
 - apiGroups:
     - ""
   resources:
+    - persistentvolumeclaims
+  verbs:
+    - create
+    - get
+    - list
+    - patch
+    - watch
+- apiGroups:
+    - ""
+  resources:
     - pods
   verbs:
     - get
@@ -107,6 +117,18 @@
     - restores/finalizers
   verbs:
     - update
+- apiGroups:
+    - batch
+  resources:
+    - jobs
+  verbs:
+    - create
+    - delete
+    - get
+    - list
+    - patch
+    - update
+    - watch
 - apiGroups:
     - cert-manager.io
   resources:
@@ -226,3 +248,21 @@
     - neo4js/finalizers
   verbs:
     - update
+- apiGroups:
+    - snapshot.storage.k8s.io
+  resources:
+    - volumesnapshotclasses
+  verbs:
+    - get
+    - list
+    - watch
+- apiGroups:
+    - snapshot.storage.k8s.io
+  resources:
+    - volumesnapshots
+  verbs:
+    - create
+    - delete
+    - get
+    - list
+    - watch

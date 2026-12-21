@@ -10,6 +10,7 @@ import (
 	cmapi "github.com/cert-manager/cert-manager/pkg/apis/certmanager/v1"
 	neo4jv1 "github.com/neo4j/neo4j-kubernetes-operator/src/api/v1"
 	appsv1 "k8s.io/api/apps/v1"
+	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -43,6 +44,7 @@ func New() *Provider {
 			neo4jv1.AddToScheme,
 			cmapi.AddToScheme,
 			appsv1.AddToScheme,
+			batchv1.AddToScheme,
 		},
 		WatchConfigs: []controller.WatchConfig{
 			controller.WatchOwned(&neo4jv1.Neo4j{}),
@@ -70,6 +72,12 @@ func (p *Provider) Sync(c *controller.Context) error {
 		return err
 	}
 	if err := approveAdditionalNames(c, neo4j); err != nil {
+		return err
+	}
+	if err := validateVolumeSnapshotClass(c); err != nil {
+		return err
+	}
+	if err := seedFromVolumeSnapshot(c); err != nil {
 		return err
 	}
 	apply, err := holdProviderUpgrade(c, neo4j)

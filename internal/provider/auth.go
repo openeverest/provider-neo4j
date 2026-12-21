@@ -224,6 +224,10 @@ func (boltPasswordChanger) Login(ctx context.Context, target boltTarget, user, p
 }
 
 func runOnSystem(ctx context.Context, target boltTarget, user, password, query string, params map[string]any) error {
+	return runQuery(ctx, target, user, password, "system", query, params)
+}
+
+func runQuery(ctx context.Context, target boltTarget, user, password, database, query string, params map[string]any) error {
 	driver, err := neo4j.NewDriverWithContext(target.uri, neo4j.BasicAuth(user, password, ""),
 		func(cfg *config.Config) {
 			cfg.SocketConnectTimeout = 10 * time.Second
@@ -236,7 +240,7 @@ func runOnSystem(ctx context.Context, target boltTarget, user, password, query s
 	}
 	defer func() { _ = driver.Close(ctx) }()
 	_, err = neo4j.ExecuteQuery(ctx, driver, query, params, neo4j.EagerResultTransformer,
-		neo4j.ExecuteQueryWithDatabase("system"))
+		neo4j.ExecuteQueryWithDatabase(database))
 	var neoErr *neo4j.Neo4jError
 	if errors.As(err, &neoErr) && neoErr.IsAuthenticationFailed() {
 		return errUnauthorized

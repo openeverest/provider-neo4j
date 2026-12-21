@@ -51,10 +51,11 @@ spec:
         customCA: None
         insecureSkipVerify: None
   description: |
-    Online backups and restores managed by the Neo4j Kubernetes Operator.
-    Neo4j backup and Prometheus metrics require Enterprise edition and explicit
-    license acceptance.
-  displayName: Neo4j Enterprise Backup
+    Online backups to object storage and restores managed by the Neo4j
+    Kubernetes Operator, which require Enterprise edition and explicit license
+    acceptance; and CSI volume snapshots of a standalone server's data volume,
+    on Community and Enterprise, restored into a new Instance.
+  displayName: Neo4j Backup
   executionMode: ProviderManaged
   parametersSchema:
     openAPIV3Schema:
@@ -138,3 +139,5 @@ spec:
         - message: forceOffline requires overwrite
           rule: '!has(self.forceOffline) || !self.forceOffline || !has(self.overwrite) || self.overwrite'
   supportsImport: true
+  volumeSnapshot:
+    className: Supported

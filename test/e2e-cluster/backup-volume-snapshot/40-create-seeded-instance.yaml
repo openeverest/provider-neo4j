@@ -1,0 +1,31 @@
+apiVersion: core.openeverest.io/v1alpha1
+kind: Instance
+metadata:
+  name: seeded
+spec:
+  providerRef:
+    name: neo4j
+  topology:
+    type: standalone
+  version: "2026.10.2"
+  backup:
+    enabled: true
+    classRef:
+      name: neo4j-backup
+    volumeSnapshot:
+      className: csi-hostpath-snapclass
+  dataSource:
+    type: Backup
+    backup:
+      backupRef:
+        name: snap
+  components:
+    engine:
+      replicas: 1
+      resources:
+        limits:
+          cpu: "1"
+          memory: 2Gi
+      storage:
+        size: 2Gi
+        storageClass: csi-hostpath-sc

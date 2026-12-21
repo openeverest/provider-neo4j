@@ -195,6 +195,7 @@ test-e2e-cluster: ## Run all e2e-cluster tests (needs a running Neo4j operator a
 	. ./test/vars.sh && chainsaw test --config ./test/e2e-cluster/.chainsaw.yaml \
 		./test/e2e-cluster/standalone ./test/e2e-cluster/tls ./test/e2e-cluster/backup-restore ./test/e2e-cluster/cluster \
 		./test/e2e-cluster/credentials
+	$(MAKE) test-e2e-cluster-backup-volume-snapshot
 	@# The upgrade suite reinstalls the provider, so it runs once the others are done.
 	$(MAKE) test-e2e-cluster-upgrade
 
@@ -209,6 +210,10 @@ test-e2e-cluster-tls: ## Run the TLS e2e-cluster test (bring your own CA, additi
 .PHONY: test-e2e-cluster-backup-restore
 test-e2e-cluster-backup-restore: ## Run the backup, restore and data-source e2e-cluster test.
 	. ./test/vars.sh && chainsaw test --config ./test/e2e-cluster/.chainsaw.yaml ./test/e2e-cluster/backup-restore
+
+.PHONY: test-e2e-cluster-backup-volume-snapshot
+test-e2e-cluster-backup-volume-snapshot: install-csi-snapshots ## Run the volume snapshot backup and seeding e2e-cluster test (installs a CSI driver that takes snapshots).
+	. ./test/vars.sh && chainsaw test --config ./test/e2e-cluster/.chainsaw.yaml ./test/e2e-cluster/backup-volume-snapshot
 
 .PHONY: test-e2e-cluster-upgrade
 test-e2e-cluster-upgrade: ## Run the provider upgrade e2e-cluster test (maintenance gating; installs the previous release).
@@ -229,6 +234,35 @@ load-image: ## Import the provider image (IMG) into the k3d cluster.
 .PHONY: load-openeverest-controller-image
 load-openeverest-controller-image: ## Import the OpenEverest controller image into the k3d cluster.
 	k3d image import ${OPENEVEREST_CONTROLLER_IMG} -c ${K3D_CLUSTER_NAME}
+
+# A CSI driver that takes snapshots, for the volume snapshot e2e suite: k3d's
+# local-path cannot.
+EXTERNAL_SNAPSHOTTER_VERSION ?= v8.6.0
+CSI_DRIVER_HOST_PATH_VERSION ?= v1.19.0
+CSI_HOSTPATH_DIR ?= $(LOCALBIN)/csi-driver-host-path-$(CSI_DRIVER_HOST_PATH_VERSION)
+
+.PHONY: install-csi-snapshots
+install-csi-snapshots: $(LOCALBIN) ## Install the VolumeSnapshot CRDs, the snapshot-controller, csi-driver-host-path and its StorageClass (idempotent).
+	@set -e; \
+	if ! kubectl get crd volumesnapshots.snapshot.storage.k8s.io >/dev/null 2>&1; then \
+		for crd in volumesnapshotclasses volumesnapshotcontents volumesnapshots; do \
+			kubectl apply -f https://raw.githubusercontent.com/kubernetes-csi/external-snapshotter/$(EXTERNAL_SNAPSHOTTER_VERSION)/client/config/crd/snapshot.storage.k8s.io_$${crd}.yaml; \
+		done; \
+		kubectl wait --for=condition=Established crd/volumesnapshots.snapshot.storage.k8s.io --timeout=60s; \
+	fi; \
+	if ! kubectl get deploy -n kube-system snapshot-controller >/dev/null 2>&1; then \
+		kubectl apply -f https://raw.githubusercontent.com/kubernetes-csi/external-snapshotter/$(EXTERNAL_SNAPSHOTTER_VERSION)/deploy/kubernetes/snapshot-controller/rbac-snapshot-controller.yaml; \
+		kubectl apply -f https://raw.githubusercontent.com/kubernetes-csi/external-snapshotter/$(EXTERNAL_SNAPSHOTTER_VERSION)/deploy/kubernetes/snapshot-controller/setup-snapshot-controller.yaml; \
+		kubectl wait --for=condition=Available -n kube-system deploy/snapshot-controller --timeout=180s; \
+	fi; \
+	if ! kubectl get volumesnapshotclass csi-hostpath-snapclass >/dev/null 2>&1; then \
+		rm -rf $(CSI_HOSTPATH_DIR); \
+		git clone --quiet --depth 1 --branch $(CSI_DRIVER_HOST_PATH_VERSION) https://github.com/kubernetes-csi/csi-driver-host-path.git $(CSI_HOSTPATH_DIR); \
+		rm -f $(CSI_HOSTPATH_DIR)/deploy/kubernetes-latest/hostpath/csi-hostpath-testing.yaml; \
+		$(CSI_HOSTPATH_DIR)/deploy/kubernetes-latest/deploy.sh; \
+		kubectl wait --for=jsonpath='{.status.readyReplicas}'=1 statefulset/csi-hostpathplugin -n default --timeout=180s; \
+	fi; \
+	kubectl apply -f test/testdata/csi-hostpath-storageclass.yaml
 
 .PHONY: install-crds
 install-crds: ## Install the OpenEverest CRDs of the core version pinned in go.mod, and the Neo4j operator CRDs the chart ships.
