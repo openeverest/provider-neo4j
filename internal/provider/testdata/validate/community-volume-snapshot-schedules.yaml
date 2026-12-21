@@ -1,0 +1,37 @@
+apiVersion: core.openeverest.io/v1alpha1
+kind: Instance
+metadata:
+  name: example
+spec:
+  providerRef:
+    name: neo4j
+  topology:
+    type: standalone
+  version: 2026.07.1
+  components:
+    engine:
+      storage:
+        size: 10Gi
+      resources:
+        limits:
+          cpu: "1"
+          memory: 2Gi
+  backup:
+    enabled: true
+    classRef:
+      name: neo4j-backup
+    volumeSnapshot:
+      className: csi-snapclass
+      schedules:
+        - name: hourly
+          enabled: true
+          cron: "0 * * * *"
+          retention:
+            type: count
+            count: 24
+        - name: weekly
+          enabled: true
+          cron: "CRON_TZ=Europe/Berlin 0 3 * * 0"
+          retention:
+            type: time
+            duration: 4w

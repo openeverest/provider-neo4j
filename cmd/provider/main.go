@@ -91,6 +91,13 @@ func main() {
 	// Backup imports list BackupStorages outside an Instance's reconcile.
 	p.SetClient(r.GetManager().GetClient())
 
+	// The Neo4j operator has no volume snapshots, so the provider runs their
+	// schedules itself.
+	if err := (&provider.VolumeSnapshotScheduler{Client: r.GetManager().GetClient()}).SetupWithManager(r.GetManager()); err != nil {
+		l.Error(err, "unable to set up the volume snapshot scheduler")
+		os.Exit(1)
+	}
+
 	if err := r.Start(ctx); err != nil {
 		l.Error(err, "unable to start reconciler")
 		os.Exit(1)

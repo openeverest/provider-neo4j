@@ -1,0 +1,19 @@
+# The run that is kept is an ordinary volume snapshot Backup.
+apiVersion: backup.openeverest.io/v1alpha1
+kind: Backup
+metadata:
+  labels:
+    app.kubernetes.io/instance: source
+spec:
+  scheduleName: every-two-minutes
+  deletionPolicy: Delete
+  classRef:
+    name: neo4j-backup
+  origin:
+    type: Instance
+    instanceRef:
+      name: source
+status:
+  state: Succeeded
+  operatorBackupRef:
+    kind: VolumeSnapshot
