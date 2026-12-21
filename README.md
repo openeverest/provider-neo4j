@@ -30,10 +30,11 @@ Neo4j Enterprise is opt-in (`spec.parameters.edition: enterprise` and
 
 | provider-neo4j | OpenEverest | Neo4j Kubernetes Operator | Kubernetes |
 |---|---|---|---|
+| `0.2.x` | `2.0.0-alpha.2` | `1.2.x` | `1.34`+ |
 | `0.1.x` | `2.0.0-alpha.1` | `1.2.x` | `1.34`+ |
 
 Each row names the exact OpenEverest version: SemVer ranks `2.0.0-dev.N` above
-`2.0.0-alpha.1`, so a range would also claim the developer previews, whose Instance status
+`2.0.0-alpha.2`, so a range would also claim the developer previews, whose Instance status
 this provider does not write.
 
 ## Quick start
