@@ -1,0 +1,16 @@
+apiVersion: core.openeverest.io/v1alpha1
+kind: Instance
+metadata:
+  name: source
+spec:
+  backup:
+    storages:
+      - storageRef:
+          name: seaweedfs-s3
+        schedules:
+          - name: every-min
+            enabled: true
+            cron: "* * * * *"
+            retention:
+              type: count
+              count: 2

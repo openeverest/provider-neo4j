@@ -1,0 +1,16 @@
+apiVersion: core.openeverest.io/v1alpha1
+kind: Instance
+metadata:
+  name: graph
+spec:
+  components:
+    engine:
+      resources:
+        limits:
+          cpu: 1500m
+          memory: 2560Mi
+      parameters:
+        plugins:
+          - apoc
+        configuration:
+          db.tx_log.rotation.retention_policy: "100M size"

@@ -1,0 +1,9 @@
+apiVersion: neo4j.com/v1
+kind: Neo4jBackupSchedule
+metadata:
+  name: source-every-min
+spec:
+  full:
+    schedule: "* * * * *"
+    retention:
+      keepLast: 2

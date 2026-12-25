@@ -170,3 +170,50 @@ spec:
             check:
               ($error == null): true
               "(contains($stdout, 'Verify return code: 0 (ok)'))": true
+
+    - name: renew-tls-certificate
+      try:
+        - script:
+            timeout: 8m
+            content: |
+              set -eu
+              before=$(kubectl -n "$NAMESPACE" get secret graph-tls-bolt-tls -o jsonpath='{.data.tls\.crt}')
+              test -n "$before"
+              pod=$(kubectl -n "$NAMESPACE" get pod graph-tls-server-0 -o jsonpath='{.metadata.uid}')
+
+              # Deleting the TLS Secret triggers cert-manager to reissue the certificate.
+              kubectl -n "$NAMESPACE" delete secret graph-tls-bolt-tls
+              kubectl -n "$NAMESPACE" wait --for=condition=Ready certificate/graph-tls-bolt-tls --timeout=2m
+
+              i=0
+              until after=$(kubectl -n "$NAMESPACE" get secret graph-tls-bolt-tls -o jsonpath='{.data.tls\.crt}' 2>/dev/null) \
+                  && test -n "$after" && test "$after" != "$before"; do
+                i=$((i + 1))
+                test "$i" -lt 24 || { echo "FAIL: certificate was not renewed" >&2; exit 1; }
+                sleep 5
+              done
+
+              # Wait for the operator to roll the pod onto the renewed certificate.
+              i=0
+              until [ "$(kubectl -n "$NAMESPACE" get pod graph-tls-server-0 -o jsonpath='{.metadata.uid}' 2>/dev/null)" != "$pod" ]; do
+                i=$((i + 1))
+                test "$i" -lt 60 || { echo "FAIL: pod did not restart after cert renewal" >&2; exit 1; }
+                sleep 5
+              done
+              kubectl -n "$NAMESPACE" wait --for=condition=Ready pod/graph-tls-server-0 --timeout=6m
+        - assert:
+            timeout: 5m
+            resource:
+              apiVersion: core.openeverest.io/v1alpha1
+              kind: Instance
+              metadata:
+                name: graph-tls
+              status:
+                (conditions[?type == 'Ready'].status | [0]): "True"
+        - script:
+            timeout: 3m
+            content: |
+              set -eu
+              out=$(./verify-tls.sh graph-tls graph2.example.test)
+              printf '%s\n' "$out" | grep -q 'Verify return code: 0 (ok)'
+              ../cypher.sh graph-tls "RETURN 1"

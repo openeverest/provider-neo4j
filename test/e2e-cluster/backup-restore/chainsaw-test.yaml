@@ -128,3 +128,75 @@ spec:
         - script:
             timeout: 5m
             content: kubectl -n $NAMESPACE delete instance imported --ignore-not-found --timeout=280s
+
+    - name: scheduled-backup-and-restore
+      try:
+        - patch:
+            file: 80-add-schedule.yaml
+        - assert:
+            timeout: 3m
+            file: 80-assert.yaml
+        - script:
+            timeout: 10m
+            content: |
+              set -eu
+              seen=""
+              seen_count=0
+              # Wait until at least 3 scheduled backups have succeeded and retention prunes them to 2.
+              i=0
+              while :; do
+                succeeded=$(kubectl -n "$NAMESPACE" get backup --sort-by=.metadata.creationTimestamp \
+                  -o jsonpath='{range .items[?(@.spec.scheduleName=="every-min")]}{.metadata.name}{" "}{.status.state}{"\n"}{end}' \
+                  | awk '$2 == "Succeeded" {print $1}')
+                for b in $succeeded; do
+                  case " $seen " in
+                    *" $b "*) ;;
+                    *) seen="$seen $b"; seen_count=$((seen_count + 1)) ;;
+                  esac
+                done
+                current_count=$(kubectl -n "$NAMESPACE" get backup \
+                  -o jsonpath='{range .items[?(@.spec.scheduleName=="every-min")]}{.metadata.name}{"\n"}{end}' \
+                  | grep -c . || true)
+                if [ "$seen_count" -ge 3 ] && [ "$current_count" -le 2 ] && [ "$current_count" -ge 1 ]; then
+                  break
+                fi
+                i=$((i + 1))
+                test "$i" -lt 54 || { echo "FAIL: retention pruning did not complete (seen=$seen_count current=$current_count)" >&2; exit 1; }
+                sleep 10
+              done
+
+              latest=$(printf '%s\n' "$succeeded" | tail -n 1)
+              test -n "$latest"
+
+              # Pause the schedule so no new backup runs during restore.
+              kubectl -n "$NAMESPACE" patch instance source --type=merge -p '{
+                "spec":{"backup":{"storages":[{"storageRef":{"name":"seaweedfs-s3"},"schedules":[{"name":"every-min","enabled":false,"cron":"* * * * *","retention":{"type":"count","count":2}}]}]}}}'
+
+              # Write extra data, then restore from the scheduled backup.
+              ../cypher.sh source "CREATE (:E2E {v: 99})"
+              sed "s/__BACKUP__/$latest/" 85-scheduled-restore.yaml | kubectl -n "$NAMESPACE" apply -f -
+              kubectl -n "$NAMESPACE" wait --for=jsonpath='{.status.state}'=Succeeded restore/scheduled-restore --timeout=8m
+        - assert:
+            timeout: 5m
+            resource:
+              apiVersion: core.openeverest.io/v1alpha1
+              kind: Instance
+              metadata:
+                name: source
+              status:
+                phase: Provisioned
+                (conditions[?type == 'Ready'].status | [0]): "True"
+                (conditions[?type == 'Available'].status | [0]): "True"
+        - script:
+            content: |
+              set -eu
+              count=$(../cypher.sh source "MATCH (n:E2E) RETURN count(n) AS c" | tail -n 1)
+              test "$count" = 1
+      cleanup:
+        - script:
+            timeout: 3m
+            content: |
+              kubectl -n "$NAMESPACE" delete restore scheduled-restore --ignore-not-found --timeout=120s
+              for b in $(kubectl -n "$NAMESPACE" get backup -o jsonpath='{range .items[?(@.spec.scheduleName=="every-min")]}{.metadata.name}{" "}{end}'); do
+                kubectl -n "$NAMESPACE" delete backup "$b" --ignore-not-found --timeout=120s
+              done

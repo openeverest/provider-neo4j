@@ -1,0 +1,10 @@
+apiVersion: core.openeverest.io/v1alpha1
+kind: Instance
+metadata:
+  name: graph-expand
+spec:
+  components:
+    engine:
+      storage:
+        size: 4Gi
+        storageClass: e2e-expand

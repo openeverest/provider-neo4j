@@ -1,0 +1,28 @@
+apiVersion: core.openeverest.io/v1alpha1
+kind: Instance
+metadata:
+  name: graph-expand
+status:
+  phase: Provisioned
+  (conditions[?type == 'Available'].status | [0]): "True"
+  (conditions[?type == 'StorageResizing'].status | [0]): "True"
+---
+apiVersion: neo4j.com/v1
+kind: Neo4j
+metadata:
+  name: graph-expand
+spec:
+  storage:
+    volumes:
+      data:
+        dynamic:
+          size: 4Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: data-graph-expand-server-0
+spec:
+  resources:
+    requests:
+      storage: 4Gi

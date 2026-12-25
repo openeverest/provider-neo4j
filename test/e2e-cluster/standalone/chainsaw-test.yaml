@@ -60,3 +60,103 @@ spec:
         - assert:
             timeout: 5m
             file: 30-assert.yaml
+
+    - name: delete-and-recreate
+      try:
+        - delete:
+            ref:
+              apiVersion: core.openeverest.io/v1alpha1
+              kind: Instance
+              name: graph
+        - wait:
+            apiVersion: neo4j.com/v1
+            kind: Neo4j
+            name: graph
+            timeout: 5m
+            for:
+              deletion: {}
+        - script:
+            content: |
+              kubectl -n $NAMESPACE delete pvc -l app.kubernetes.io/instance=graph --ignore-not-found
+        - apply:
+            file: 10-create-instance.yaml
+        - assert:
+            timeout: 10m
+            file: 10-assert.yaml
+        - script:
+            content: |
+              ../cypher.sh graph "CREATE (:E2E {v: 2})"
+
+    - name: update-resources-config-plugins
+      try:
+        - patch:
+            file: 35-update-config.yaml
+        - assert:
+            timeout: 10m
+            file: 35-assert.yaml
+        - script:
+            timeout: 3m
+            content: |
+              set -eu
+              i=0
+              until apoc=$(../cypher.sh graph "RETURN apoc.version()" 2>/dev/null | tail -n 1) && test -n "$apoc"; do
+                i=$((i + 1))
+                test "$i" -lt 24 || { echo "FAIL: apoc.version() failed" >&2; exit 1; }
+                sleep 5
+              done
+              count=$(../cypher.sh graph "MATCH (n:E2E) RETURN count(n) AS c" | tail -n 1)
+              test "$count" = 1
+
+    - name: expand-storage
+      try:
+        - script:
+            content: |
+              set -eu
+              prov=$(kubectl get sc -o jsonpath='{.items[?(@.metadata.annotations.storageclass\.kubernetes\.io/is-default-class=="true")].provisioner}' | awk '{print $1}')
+              bind=$(kubectl get sc -o jsonpath='{.items[?(@.metadata.annotations.storageclass\.kubernetes\.io/is-default-class=="true")].volumeBindingMode}' | awk '{print $1}')
+              kubectl apply -f - <<EOF
+              apiVersion: storage.k8s.io/v1
+              kind: StorageClass
+              metadata:
+                name: e2e-expand
+              provisioner: ${prov:-rancher.io/local-path}
+              volumeBindingMode: ${bind:-WaitForFirstConsumer}
+              allowVolumeExpansion: true
+              EOF
+        - apply:
+            file: 40-expand-storage.yaml
+        - assert:
+            timeout: 10m
+            file: 40-assert.yaml
+        - script:
+            content: |
+              ../cypher.sh graph-expand "CREATE (:E2E {v: 1})"
+        - patch:
+            file: 45-expand-patch.yaml
+        - assert:
+            timeout: 5m
+            file: 45-assert.yaml
+        - script:
+            content: |
+              set -eu
+              count=$(../cypher.sh graph-expand "MATCH (n:E2E) RETURN count(n) AS c" | tail -n 1)
+              test "$count" = 1
+      cleanup:
+        - script:
+            content: |
+              kubectl delete sc e2e-expand --ignore-not-found
+
+    - name: storage-class-without-expansion
+      try:
+        - script:
+            content: |
+              set -eu
+              # Default k3d local-path StorageClass does not allow volume expansion.
+              kubectl -n $NAMESPACE patch instance graph --type=merge \
+                -p '{"spec":{"components":{"engine":{"storage":{"size":"4Gi"}}}}}'
+              # PVC request must remain 2Gi when the StorageClass disallows expansion.
+              sleep 10
+              req=$(kubectl -n $NAMESPACE get pvc data-graph-server-0 -o jsonpath='{.spec.resources.requests.storage}')
+              test "$req" = 2Gi
+              count=$(../cypher.sh graph "MATCH (n:E2E) RETURN count(n) AS c" | tail -n 1)
+              test "$count" = 1

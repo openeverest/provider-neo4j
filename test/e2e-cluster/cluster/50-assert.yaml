@@ -1,0 +1,33 @@
+apiVersion: core.openeverest.io/v1alpha1
+kind: Instance
+metadata:
+  name: graph
+status:
+  phase: Provisioned
+  (conditions[?type == 'Ready'].status | [0]): "True"
+  (conditions[?type == 'Available'].status | [0]): "True"
+---
+apiVersion: neo4j.com/v1
+kind: Neo4j
+metadata:
+  name: graph
+spec:
+  config:
+    neo4j:
+      db.tx_log.rotation.retention_policy: "100M size"
+  topology:
+    primaries:
+      resources:
+        limits:
+          cpu: 750m
+          memory: 2560Mi
+      plugins:
+        - apoc
+    secondaries:
+      read:
+        resources:
+          limits:
+            cpu: 750m
+            memory: 2560Mi
+        plugins:
+          - apoc
