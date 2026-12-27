@@ -13,6 +13,7 @@ import (
 	neo4jv1 "github.com/neo4j/neo4j-kubernetes-operator/src/api/v1"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -20,13 +21,14 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/handler"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/v2/api/backup/v1alpha1"
-	commonv1alpha1 "github.com/openeverest/openeverest/v2/api/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	s3class "github.com/openeverest/openeverest/v2/backupstorageclasses/s3"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	backupv1alpha1 "github.com/openeverest/openeverest/api/v2/backup/v1alpha1"
+	commonv1alpha1 "github.com/openeverest/openeverest/api/v2/common/v1alpha1"
+	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	s3class "github.com/openeverest/openeverest/backupstorageclasses/v2/s3"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	neobackup "github.com/openeverest/provider-neo4j/definition/backupclasses/neo4j-backup"
+	"github.com/openeverest/provider-neo4j/internal/openeverestcompat"
 )
 
 var (
@@ -118,7 +120,7 @@ func ensureStorageCredentials(c *controller.Context, storage controller.Resolved
 	if storage.Storage == nil {
 		return "", fmt.Errorf("BackupStorage %q is missing", storage.Name())
 	}
-	params, _, err := c.BackupStorageS3(storage.Storage)
+	params, _, err := openeverestcompat.BackupStorageS3(c, storage.Storage)
 	if err != nil {
 		return "", err
 	}
@@ -162,7 +164,7 @@ func backupDestination(c *controller.Context, storageName string) (neo4jv1.Backu
 	if err != nil {
 		return neo4jv1.BackupDestination{}, err
 	}
-	if _, _, err := c.BackupStorageS3(storage.Storage); err != nil {
+	if _, _, err := openeverestcompat.BackupStorageS3(c, storage.Storage); err != nil {
 		return neo4jv1.BackupDestination{}, err
 	}
 	return neo4jv1.BackupDestination{
@@ -361,8 +363,7 @@ func (p *Provider) SyncBackup(c *controller.Context, backup *backupv1alpha1.Back
 		out.State = backupv1alpha1.BackupStateSucceeded
 		out.CompletedAt = completionTime(current.Status.Artifacts)
 		if size := artifactSize(current.Status.Artifacts); size > 0 {
-			text := strconv.FormatInt(size, 10)
-			out.Size = &text
+			out.Size = resource.NewQuantity(size, resource.BinarySI)
 		}
 	case neo4jv1.RunPhaseFailed:
 		out.State = backupv1alpha1.BackupStateFailed
@@ -549,7 +550,7 @@ func deleteBackupArtifacts(c *controller.Context, backup *backupv1alpha1.Backup,
 	if err != nil {
 		return err
 	}
-	s3Client, err := controller.NewS3Client(c.Context(), c.Client(), storage.Storage)
+	s3Client, err := openeverestcompat.NewS3Client(c.Context(), c.Client(), storage.Storage)
 	if err != nil {
 		return fmt.Errorf("create S3 client for backup deletion: %w", err)
 	}

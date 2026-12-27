@@ -13,10 +13,10 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/util/validation/field"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/v2/api/backup/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/contract/definitions"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	backupv1alpha1 "github.com/openeverest/openeverest/api/v2/backup/v1alpha1"
+	"github.com/openeverest/openeverest/api/v2/contract/definitions"
+	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-neo4j/definition"
 	neobackup "github.com/openeverest/provider-neo4j/definition/backupclasses/neo4j-backup"
@@ -119,18 +119,16 @@ func validateComponents(in *corev1alpha1.Instance, edition definition.Edition) f
 	}
 	errs = append(errs, validateResources(path, engine.Resources)...)
 	if engine.Service != nil {
-		switch engine.Service.ServiceType {
+		switch engine.Service.Type {
 		case corev1.ServiceTypeClusterIP, corev1.ServiceTypeNodePort, corev1.ServiceTypeLoadBalancer:
 		default:
-			errs = append(errs, field.NotSupported(path.Child("service", "serviceType"), engine.Service.ServiceType,
+			errs = append(errs, field.NotSupported(path.Child("service", "type"), engine.Service.Type,
 				[]corev1.ServiceType{corev1.ServiceTypeClusterIP, corev1.ServiceTypeNodePort, corev1.ServiceTypeLoadBalancer}))
 		}
-		if lb := engine.Service.LoadBalancerService; lb != nil {
-			for i, r := range lb.SourceRanges {
-				if _, _, err := net.ParseCIDR(r); err != nil && net.ParseIP(r) == nil {
-					errs = append(errs, field.Invalid(path.Child("service", "loadBalancerService", "sourceRanges").Index(i), r,
-						"must be an IP address or a CIDR"))
-				}
+		for i, r := range engine.Service.LoadBalancerSourceRanges {
+			if _, _, err := net.ParseCIDR(r); err != nil && net.ParseIP(r) == nil {
+				errs = append(errs, field.Invalid(path.Child("service", "loadBalancerSourceRanges").Index(i), r,
+					"must be an IP address or a CIDR"))
 			}
 		}
 	}

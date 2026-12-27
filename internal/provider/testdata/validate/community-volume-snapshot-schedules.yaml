@@ -27,11 +27,11 @@ spec:
           enabled: true
           cron: "0 * * * *"
           retention:
-            type: count
+            type: Count
             count: 24
         - name: weekly
           enabled: true
           cron: "CRON_TZ=Europe/Berlin 0 3 * * 0"
           retention:
-            type: time
+            type: Time
             duration: 4w

@@ -19,11 +19,11 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/yaml"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/v2/api/backup/v1alpha1"
-	commonv1alpha1 "github.com/openeverest/openeverest/v2/api/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	monitoringv1alpha1 "github.com/openeverest/openeverest/v2/api/monitoring/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	backupv1alpha1 "github.com/openeverest/openeverest/api/v2/backup/v1alpha1"
+	commonv1alpha1 "github.com/openeverest/openeverest/api/v2/common/v1alpha1"
+	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	monitoringv1alpha1 "github.com/openeverest/openeverest/api/v2/monitoring/v1alpha1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-neo4j/internal/common"
 )
@@ -178,24 +178,20 @@ func TestBuildConnectivityLoadBalancerSourceRanges(t *testing.T) {
 		want    []string
 	}{
 		"the operator refuses a LoadBalancer without ranges, so unset means open": {
-			service: &corev1alpha1.Service{ServiceType: corev1.ServiceTypeLoadBalancer},
+			service: &corev1alpha1.Service{Type: corev1.ServiceTypeLoadBalancer},
 			want:    []string{"0.0.0.0/0"},
 		},
 		"ranges are passed on, bare addresses as single hosts": {
 			service: &corev1alpha1.Service{
-				ServiceType: corev1.ServiceTypeLoadBalancer,
-				LoadBalancerService: &corev1alpha1.LoadBalancerService{
-					SourceRanges: corev1alpha1.SourceRanges{"10.0.0.0/8", "192.0.2.7"},
-				},
+				Type:                     corev1.ServiceTypeLoadBalancer,
+				LoadBalancerSourceRanges: corev1alpha1.SourceRanges{"10.0.0.0/8", "192.0.2.7"},
 			},
 			want: []string{"10.0.0.0/8", "192.0.2.7/32"},
 		},
 		"ranges left over from a LoadBalancer do not reach another Service type": {
 			service: &corev1alpha1.Service{
-				ServiceType: corev1.ServiceTypeNodePort,
-				LoadBalancerService: &corev1alpha1.LoadBalancerService{
-					SourceRanges: corev1alpha1.SourceRanges{"10.0.0.0/8"},
-				},
+				Type:                     corev1.ServiceTypeNodePort,
+				LoadBalancerSourceRanges: corev1alpha1.SourceRanges{"10.0.0.0/8"},
 			},
 		},
 	} {
@@ -204,7 +200,7 @@ func TestBuildConnectivityLoadBalancerSourceRanges(t *testing.T) {
 			engine := validEngine()
 			engine.Service = tc.service
 			got := buildConnectivity(engine).Service
-			assert.Equal(t, string(tc.service.ServiceType), string(got.Type))
+			assert.Equal(t, string(tc.service.Type), string(got.Type))
 			assert.Equal(t, tc.want, got.LoadBalancerSourceRanges)
 		})
 	}
@@ -216,10 +212,8 @@ func TestValidateRejectsInvalidSourceRange(t *testing.T) {
 	engine := validEngine()
 	engine.Replicas = &one
 	engine.Service = &corev1alpha1.Service{
-		ServiceType: corev1.ServiceTypeLoadBalancer,
-		LoadBalancerService: &corev1alpha1.LoadBalancerService{
-			SourceRanges: corev1alpha1.SourceRanges{"10.0.0.0/8", "office"},
-		},
+		Type:                     corev1.ServiceTypeLoadBalancer,
+		LoadBalancerSourceRanges: corev1alpha1.SourceRanges{"10.0.0.0/8", "office"},
 	}
 	instance := &corev1alpha1.Instance{
 		Spec: corev1alpha1.InstanceSpec{
@@ -229,7 +223,7 @@ func TestValidateRejectsInvalidSourceRange(t *testing.T) {
 	}
 	result := (&Provider{}).Validate(controller.ValidationInput{Instance: instance})
 	require.Len(t, result.Errors, 1)
-	assert.Equal(t, "spec.components[engine].service.loadBalancerService.sourceRanges[1]", result.Errors[0].Field)
+	assert.Equal(t, "spec.components[engine].service.loadBalancerSourceRanges[1]", result.Errors[0].Field)
 }
 
 func clusterInstance(t *testing.T) *corev1alpha1.Instance {

@@ -17,11 +17,11 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/v2/api/backup/v1alpha1"
-	commonv1alpha1 "github.com/openeverest/openeverest/v2/api/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	monitoringv1alpha1 "github.com/openeverest/openeverest/v2/api/monitoring/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	backupv1alpha1 "github.com/openeverest/openeverest/api/v2/backup/v1alpha1"
+	commonv1alpha1 "github.com/openeverest/openeverest/api/v2/common/v1alpha1"
+	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	monitoringv1alpha1 "github.com/openeverest/openeverest/api/v2/monitoring/v1alpha1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-neo4j/definition"
 	"github.com/openeverest/provider-neo4j/internal/common"
@@ -159,7 +159,7 @@ func TestSyncBackupTakesVolumeSnapshot(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, backupv1alpha1.BackupStateSucceeded, status.State)
 	require.NotNil(t, status.Size)
-	assert.Equal(t, "2147483648", *status.Size)
+	assert.Equal(t, int64(2147483648), status.Size.Value())
 	require.NotNil(t, status.CompletedAt)
 	assert.Equal(t, "2026-12-21T10:00:00Z", status.CompletedAt.UTC().Format("2006-01-02T15:04:05Z"))
 }

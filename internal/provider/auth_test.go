@@ -12,13 +12,14 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	commonv1alpha1 "github.com/openeverest/openeverest/v2/api/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	commonv1alpha1 "github.com/openeverest/openeverest/api/v2/common/v1alpha1"
+	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-neo4j/definition"
 	"github.com/openeverest/provider-neo4j/internal/common"
@@ -80,6 +81,19 @@ func authSecret(name, auth string) *corev1.Secret {
 	}
 }
 
+// controlledAuthSecret is a Secret the provider applied earlier: the Instance
+// controls it, so Apply may update it.
+func controlledAuthSecret(name, auth string) *corev1.Secret {
+	secret := authSecret(name, auth)
+	secret.OwnerReferences = []metav1.OwnerReference{{
+		APIVersion: corev1alpha1.GroupVersion.String(),
+		Kind:       "Instance",
+		Name:       "graph",
+		Controller: ptr.To(true),
+	}}
+	return secret
+}
+
 func neo4jInPhase(phase neo4jv1.Neo4jPhase) *neo4jv1.Neo4j {
 	return &neo4jv1.Neo4j{
 		ObjectMeta: metav1.ObjectMeta{Name: "graph", Namespace: "db"},
@@ -96,7 +110,7 @@ func storedAuth(t *testing.T, c *controller.Context) string {
 
 func TestEnsureAuthSecretCopiesTheUserSecretUntilNeo4jExists(t *testing.T) {
 	c := testContext(t, credentialsInstance(t),
-		authSecret("graph-user", "neo4j/second"), authSecret("graph-auth", "neo4j/first"))
+		authSecret("graph-user", "neo4j/second"), controlledAuthSecret("graph-auth", "neo4j/first"))
 
 	require.NoError(t, ensureAuthSecret(c))
 
@@ -109,7 +123,7 @@ func TestEnsureAuthSecretCopiesTheUserSecretUntilNeo4jExists(t *testing.T) {
 
 func TestEnsureAuthSecretKeepsThePasswordNeo4jRunsWith(t *testing.T) {
 	c := testContext(t, credentialsInstance(t), neo4jInPhase(neo4jv1.Neo4jPhaseRunning),
-		authSecret("graph-user", "neo4j/second"), authSecret("graph-auth", "neo4j/first"))
+		authSecret("graph-user", "neo4j/second"), controlledAuthSecret("graph-auth", "neo4j/first"))
 
 	require.NoError(t, ensureAuthSecret(c))
 
@@ -151,7 +165,7 @@ func TestRotatePassword(t *testing.T) {
 			fake := useFakePasswords(t, tt.neo4jHas)
 			fake.changeErr = tt.changeErr
 			c := testContext(t, credentialsInstance(t), neo4jInPhase(tt.phase),
-				authSecret("graph-user", "neo4j/second"), authSecret("graph-auth", "neo4j/first"))
+				authSecret("graph-user", "neo4j/second"), controlledAuthSecret("graph-auth", "neo4j/first"))
 
 			err := rotatePassword(c)
 
@@ -169,7 +183,7 @@ func TestRotatePassword(t *testing.T) {
 func TestRotatePasswordIsANoOpWithoutChange(t *testing.T) {
 	fake := useFakePasswords(t, "first")
 	objects := []client.Object{neo4jInPhase(neo4jv1.Neo4jPhaseRunning),
-		authSecret("graph-user", "neo4j/first"), authSecret("graph-auth", "neo4j/first")}
+		authSecret("graph-user", "neo4j/first"), controlledAuthSecret("graph-auth", "neo4j/first")}
 	c := testContext(t, credentialsInstance(t), objects...)
 
 	require.NoError(t, rotatePassword(c))

@@ -6,4 +6,4 @@ spec:
   components:
     engine:
       service:
-        serviceType: LoadBalancer
+        type: LoadBalancer

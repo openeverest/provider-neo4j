@@ -5,7 +5,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller/validationtest"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller/validationtest"
 )
 
 // TestValidate runs the checks the runtime runs before every Sync: the

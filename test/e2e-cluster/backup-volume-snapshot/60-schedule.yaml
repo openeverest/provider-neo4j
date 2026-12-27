@@ -14,5 +14,5 @@ spec:
           enabled: true
           cron: "*/2 * * * *"
           retention:
-            type: count
+            type: Count
             count: 1

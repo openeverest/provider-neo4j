@@ -10,8 +10,8 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/util/intstr"
 
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-neo4j/definition"
 	"github.com/openeverest/provider-neo4j/definition/components"
@@ -254,10 +254,10 @@ func buildConnectivity(engine corev1alpha1.ComponentSpec) *neo4jv1.ConnectivityS
 		Expose: []string{"bolt", "http", "https"},
 	}
 	if engine.Service != nil {
-		service.Type = neo4jv1.ServiceType(engine.Service.ServiceType)
+		service.Type = neo4jv1.ServiceType(engine.Service.Type)
 		service.Annotations = engine.Service.Annotations
-		if engine.Service.ServiceType == corev1.ServiceTypeLoadBalancer {
-			service.LoadBalancerSourceRanges = loadBalancerSourceRanges(engine.Service.LoadBalancerService)
+		if engine.Service.Type == corev1.ServiceTypeLoadBalancer {
+			service.LoadBalancerSourceRanges = loadBalancerSourceRanges(engine.Service.LoadBalancerSourceRanges)
 		}
 	}
 	return &neo4jv1.ConnectivitySpec{
@@ -268,11 +268,11 @@ func buildConnectivity(engine corev1alpha1.ComponentSpec) *neo4jv1.ConnectivityS
 	}
 }
 
-func loadBalancerSourceRanges(lb *corev1alpha1.LoadBalancerService) []string {
-	if lb == nil || len(lb.SourceRanges) == 0 {
+func loadBalancerSourceRanges(ranges corev1alpha1.SourceRanges) []string {
+	if len(ranges) == 0 {
 		return openSourceRanges
 	}
-	return lb.SourceRanges.NormalizedSourceRanges()
+	return ranges.NormalizedSourceRanges()
 }
 
 const antiAffinitySoft neo4jv1.PodAntiAffinityPreset = "soft"

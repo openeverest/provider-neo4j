@@ -16,8 +16,10 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/v2/api/backup/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	backupv1alpha1 "github.com/openeverest/openeverest/api/v2/backup/v1alpha1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
+
+	"github.com/openeverest/provider-neo4j/internal/openeverestcompat"
 )
 
 var _ controller.BackupImporter = (*Provider)(nil)
@@ -40,7 +42,7 @@ func (p *Provider) ImportBackups(
 	imp *backupv1alpha1.BackupImport,
 	storage *backupv1alpha1.BackupStorage,
 ) (controller.BackupImportExecutionStatus, error) {
-	s3c, err := controller.NewS3Client(ctx, p.client, storage)
+	s3c, err := openeverestcompat.NewS3Client(ctx, p.client, storage)
 	if err != nil {
 		return controller.BackupImportExecutionStatus{}, fmt.Errorf("build S3 client: %w", err)
 	}
