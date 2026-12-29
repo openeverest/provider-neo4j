@@ -346,7 +346,7 @@ func TestBuildNeo4jHoldsTheBackupCredentialsOfAHeldStorage(t *testing.T) {
 	live := &neo4jv1.Neo4j{
 		ObjectMeta: metav1.ObjectMeta{Name: "graph", Namespace: "default"},
 		Spec: neo4jv1.Neo4jSpec{Security: &neo4jv1.SecuritySpec{
-			CloudIdentity: &neo4jv1.CloudIdentity{StaticKeySecret: "everest-neo4j-graph-s3"},
+			CloudIdentity: &neo4jv1.CloudIdentity{StaticKeySecret: "neo4j-schedule-graph-s3"},
 		}},
 	}
 	got, err = buildNeo4j(testContext(t, instance, live))

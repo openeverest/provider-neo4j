@@ -39,8 +39,8 @@ var (
 
 const (
 	scheduleLabel                 = "neo4j.com/schedule"
-	managedScheduleLabel          = "openeverest.io/managed-backup-schedule"
-	neo4jScheduleCredentialPrefix = "everest-neo4j-"
+	managedScheduleLabel          = "neo4j.providers.openeverest.io/managed-backup-schedule"
+	neo4jScheduleCredentialPrefix = "neo4j-schedule-"
 )
 
 const restoreMetadataIgnored = "restoreMetadata is deprecated and was ignored: " +

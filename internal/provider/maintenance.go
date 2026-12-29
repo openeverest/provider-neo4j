@@ -18,7 +18,7 @@ import (
 
 // releaseAnnotation records the provider release that last applied the Neo4j
 // resource. The operator does not copy it to the pods.
-const releaseAnnotation = "neo4j.openeverest.io/provider-release"
+const releaseAnnotation = "neo4j.providers.openeverest.io/provider-release"
 
 // upgradeTokenPrefix prefixes the maintenance token of a provider upgrade; the
 // rest is the release that is upgraded to.
