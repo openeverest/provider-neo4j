@@ -39,12 +39,12 @@ const (
 
 	// snapshotBackupAnnotation names the Backup a VolumeSnapshot was taken
 	// for; only such snapshots are deleted with their Backup.
-	snapshotBackupAnnotation = "openeverest.io/backup"
+	snapshotBackupAnnotation = "neo4j.providers.openeverest.io/backup"
 	// seedBackupAnnotation names the Backup a data volume was created from.
-	seedBackupAnnotation = "openeverest.io/seeded-from-backup"
+	seedBackupAnnotation = "neo4j.providers.openeverest.io/seeded-from-backup"
 	// seedPreparedAnnotation marks a seeded data volume ready for Neo4j to
 	// start on: its system database has been removed.
-	seedPreparedAnnotation = "openeverest.io/seed-prepared"
+	seedPreparedAnnotation = "neo4j.providers.openeverest.io/seed-prepared"
 
 	seedRecheck   = 10 * time.Second
 	seedHeldAgain = time.Minute

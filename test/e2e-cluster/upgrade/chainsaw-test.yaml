@@ -72,7 +72,7 @@ spec:
               release=$(kubectl get provider neo4j -o jsonpath='{.spec.release.version}')
               for _ in $(seq 60); do
                 got=$(kubectl -n $NAMESPACE get neo4j graph \
-                  -o jsonpath='{.metadata.annotations.neo4j\.openeverest\.io/provider-release}')
+                  -o jsonpath='{.metadata.annotations.neo4j\.providers\.openeverest\.io/provider-release}')
                 [ "$got" = "$release" ] && exit 0
                 sleep 3
               done
@@ -101,7 +101,7 @@ spec:
         - script:
             content: |
               kubectl -n $NAMESPACE patch neo4j graph --type=merge -p '{
-                "metadata": {"annotations": {"neo4j.openeverest.io/provider-release": "0.0.1"}},
+                "metadata": {"annotations": {"neo4j.providers.openeverest.io/provider-release": "0.0.1"}},
                 "spec": {"resources": {"limits": {"cpu": "1100m"}}}}'
         - assert:
             timeout: 10m

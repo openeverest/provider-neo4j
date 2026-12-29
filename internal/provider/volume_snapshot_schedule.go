@@ -28,7 +28,7 @@ const (
 	// scheduledAtAnnotation records the fire time a scheduled Backup was
 	// created for. The newest one tells the scheduler when the schedule
 	// last ran, so it keeps no state of its own.
-	scheduledAtAnnotation = "openeverest.io/scheduled-at"
+	scheduledAtAnnotation = "neo4j.providers.openeverest.io/scheduled-at"
 
 	// newScheduleGrace is how late a schedule that has never run may still
 	// take the run it was due for, e.g. across a provider restart. Older

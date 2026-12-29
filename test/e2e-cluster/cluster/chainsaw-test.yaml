@@ -94,7 +94,7 @@ spec:
         - script:
             content: |
               kubectl -n $NAMESPACE patch neo4j graph --type=merge -p '{
-                "metadata": {"annotations": {"neo4j.openeverest.io/provider-release": "0.0.1"}},
+                "metadata": {"annotations": {"neo4j.providers.openeverest.io/provider-release": "0.0.1"}},
                 "spec": {"scheduling": null}}'
         - assert:
             timeout: 15m
