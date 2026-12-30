@@ -14,8 +14,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
-	commonv1alpha1 "github.com/openeverest/openeverest/api/v2/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-neo4j/internal/common"
@@ -29,12 +29,12 @@ func poolPod(name, instance, pool string) *corev1.Pod {
 }
 
 func TestLabelPods(t *testing.T) {
-	instance := &corev1alpha1.Instance{
+	instance := &oecorev1.Instance{
 		ObjectMeta: metav1.ObjectMeta{Name: "db", Namespace: "default"},
-		Spec: corev1alpha1.InstanceSpec{
-			ProviderRef: commonv1alpha1.ObjectRef{Name: common.ProviderName},
-			Topology:    &corev1alpha1.TopologySpec{Type: common.TopologyCluster},
-			Components: map[string]corev1alpha1.ComponentSpec{
+		Spec: oecorev1.InstanceSpec{
+			ProviderRef: commonv1.ObjectRef{Name: common.ProviderName},
+			Topology:    &oecorev1.TopologySpec{Type: common.TopologyCluster},
+			Components: map[string]oecorev1.ComponentSpec{
 				common.ComponentEngine: {},
 				common.ComponentRead:   {Replicas: ptr.To[int32](1)},
 			},
@@ -42,7 +42,7 @@ func TestLabelPods(t *testing.T) {
 	}
 	scheme := runtime.NewScheme()
 	require.NoError(t, corev1.AddToScheme(scheme))
-	require.NoError(t, corev1alpha1.AddToScheme(scheme))
+	require.NoError(t, oecorev1.AddToScheme(scheme))
 	require.NoError(t, neo4jv1.AddToScheme(scheme))
 	cl := fake.NewClientBuilder().WithScheme(scheme).WithObjects(
 		instance,

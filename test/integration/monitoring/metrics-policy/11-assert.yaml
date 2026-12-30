@@ -1,6 +1,6 @@
 # Once Neo4j serves, the provider publishes where Prometheus metrics are
 # served, for the user's own scraper.
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: neo4j-metrics-policy

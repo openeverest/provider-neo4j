@@ -67,7 +67,7 @@ spec:
         - script:
             content: kubectl -n $NAMESPACE delete instance neo4j-metrics-policy --wait=false
         - wait:
-            apiVersion: core.openeverest.io/v1alpha1
+            apiVersion: core.openeverest.io/v1
             kind: Instance
             name: neo4j-metrics-policy
             timeout: 2m

@@ -5,7 +5,7 @@
 Community Standalone:
 
 ```yaml
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: graph
@@ -29,7 +29,7 @@ spec:
 Enterprise Cluster:
 
 ```yaml
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: graph-cluster
@@ -221,7 +221,7 @@ spec:
   ca:
     secretName: company-ca
 ---
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: graph

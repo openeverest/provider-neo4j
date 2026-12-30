@@ -70,7 +70,7 @@ All settings live in `dev/.env` (see `dev/.env.example`). Common options:
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `INSTALL_OPENEVEREST` | `true` | Install the released OpenEverest core. |
-| `OPENEVEREST_VERSION` | `2.0.0-alpha.2` | Core chart version to install. |
+| `OPENEVEREST_VERSION` | `2.0.0-rc.1` | Core chart version to install. |
 | `PROVIDER_NAMESPACE` | `provider-system` | Namespace for the provider + operator. The operator ignores Instances created here. |
 | `INSTANCE_NAMESPACE` | `default` | Namespace for test Instances; the `BackupStorage` is created here. |
 | `ENABLE_SEAWEEDFS` | `false` | Deploy SeaweedFS + a `BackupStorage` CR for backups. |

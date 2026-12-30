@@ -1,5 +1,9 @@
 name: neo4j
 
+# The topology an Instance without spec.topology.type runs as, and the one
+# everestctl and the UI pre-select. Community edition runs only standalone.
+defaultTopology: standalone
+
 parametersSchema: Parameters
 
 components:

@@ -18,7 +18,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/handler"
 
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-neo4j/definition/backupclasses"
@@ -104,7 +104,7 @@ func (p *Provider) Sync(c *controller.Context) error {
 			if apierrors.IsNotFound(err) {
 				c.SetDataSourceStatus(controller.DataSourceStatus{
 					Done: false, State: controller.DataSourceStateWaiting,
-					Reason:  corev1alpha1.ReasonDataSourceWaitingForCluster,
+					Reason:  oecorev1.ReasonDataSourceWaitingForCluster,
 					Message: "waiting for Neo4j to be created",
 				})
 				return nil
@@ -114,7 +114,7 @@ func (p *Provider) Sync(c *controller.Context) error {
 		if live.Status.Phase != neo4jv1.Neo4jPhaseRunning {
 			c.SetDataSourceStatus(controller.DataSourceStatus{
 				Done: false, State: controller.DataSourceStateWaiting,
-				Reason:  corev1alpha1.ReasonDataSourceWaitingForCluster,
+				Reason:  oecorev1.ReasonDataSourceWaitingForCluster,
 				Message: "waiting for Neo4j to be Ready before restoring the data source",
 			})
 			return nil
@@ -203,15 +203,15 @@ func (p *Provider) Cleanup(c *controller.Context) error {
 
 // MonitoringSources exposes Neo4j's Enterprise Prometheus endpoint on every
 // pool's pods.
-func (p *Provider) MonitoringSources(c *controller.Context) (*corev1alpha1.MonitoringSources, error) {
+func (p *Provider) MonitoringSources(c *controller.Context) (*oecorev1.MonitoringSources, error) {
 	live := &neo4jv1.Neo4j{}
 	if err := c.Get(live, c.Name()); err != nil {
 		if apierrors.IsNotFound(err) {
-			return &corev1alpha1.MonitoringSources{}, nil
+			return &oecorev1.MonitoringSources{}, nil
 		}
 		return nil, fmt.Errorf("get Neo4j: %w", err)
 	}
-	out := &corev1alpha1.MonitoringSources{}
+	out := &oecorev1.MonitoringSources{}
 	if live.Spec.Features == nil || live.Spec.Features.Monitoring == nil ||
 		live.Spec.Features.Monitoring.Prometheus == nil ||
 		!live.Spec.Features.Monitoring.Prometheus.Enabled {
@@ -219,7 +219,7 @@ func (p *Provider) MonitoringSources(c *controller.Context) (*corev1alpha1.Monit
 	}
 	components := slices.Sorted(maps.Keys(componentPools(c)))
 	for _, component := range components {
-		out.Metrics = append(out.Metrics, corev1alpha1.MetricsEndpoint{
+		out.Metrics = append(out.Metrics, oecorev1.MetricsEndpoint{
 			Component: component,
 			Kind:      common.ComponentTypeNeo4j,
 			// labelPods puts these labels on the pods of each pool.

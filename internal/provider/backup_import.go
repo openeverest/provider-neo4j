@@ -16,7 +16,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/api/v2/backup/v1alpha1"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-neo4j/internal/openeverestcompat"
@@ -39,8 +39,8 @@ func (p *Provider) SetClient(c client.Client) { p.client = c }
 // too: Neo4j replays its chain from the same directory.
 func (p *Provider) ImportBackups(
 	ctx context.Context,
-	imp *backupv1alpha1.BackupImport,
-	storage *backupv1alpha1.BackupStorage,
+	imp *backupv1.BackupImport,
+	storage *backupv1.BackupStorage,
 ) (controller.BackupImportExecutionStatus, error) {
 	s3c, err := openeverestcompat.NewS3Client(ctx, p.client, storage)
 	if err != nil {
@@ -53,7 +53,7 @@ func (p *Provider) ImportBackups(
 		prefix = strings.Trim(storage.Spec.Location.ObjectStore.Prefix, "/") + "/"
 	}
 
-	var backups []*backupv1alpha1.Backup
+	var backups []*backupv1.Backup
 	paginator := s3.NewListObjectsV2Paginator(s3c, &s3.ListObjectsV2Input{
 		Bucket: aws.String(bucket),
 		Prefix: aws.String(prefix),
@@ -74,14 +74,14 @@ func (p *Provider) ImportBackups(
 		"backupImport", imp.Name, "storage", storage.Name, "count", len(backups))
 	return controller.BackupImportExecutionStatus{
 		Backups: backups,
-		State:   backupv1alpha1.BackupImportStateSucceeded,
+		State:   backupv1.BackupImportStateSucceeded,
 	}, nil
 }
 
 // importedBackup builds the external Backup for the artifact at key, or
 // returns nil when key is not a Neo4j backup artifact. The name is derived
 // from the storage and the path, so importing again creates no duplicates.
-func importedBackup(imp *backupv1alpha1.BackupImport, key string, modified time.Time) *backupv1alpha1.Backup {
+func importedBackup(imp *backupv1.BackupImport, key string, modified time.Time) *backupv1.Backup {
 	match := artifactName.FindStringSubmatch(path.Base(key))
 	if match == nil {
 		return nil
@@ -94,15 +94,15 @@ func importedBackup(imp *backupv1alpha1.BackupImport, key string, modified time.
 	if completed.Before(started) {
 		completed = started
 	}
-	return &backupv1alpha1.Backup{
+	return &backupv1.Backup{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      importedBackupName(imp.Spec.StorageRef.Name, key),
 			Namespace: imp.Namespace,
 		},
-		Spec: backupv1alpha1.BackupSpec{
-			Origin: backupv1alpha1.BackupOrigin{
-				Type: backupv1alpha1.BackupOriginTypeExternal,
-				External: &backupv1alpha1.BackupOriginExternal{
+		Spec: backupv1.BackupSpec{
+			Origin: backupv1.BackupOrigin{
+				Type: backupv1.BackupOriginTypeExternal,
+				External: &backupv1.BackupOriginExternal{
 					Path:        key,
 					StartedAt:   metav1.NewTime(started),
 					CompletedAt: metav1.NewTime(completed),
@@ -110,7 +110,7 @@ func importedBackup(imp *backupv1alpha1.BackupImport, key string, modified time.
 			},
 			ClassRef:       imp.Spec.ClassRef,
 			StorageRef:     imp.Spec.StorageRef,
-			DeletionPolicy: backupv1alpha1.BackupDeletionPolicyRetain,
+			DeletionPolicy: backupv1.BackupDeletionPolicyRetain,
 		},
 	}
 }
@@ -126,7 +126,7 @@ func importedBackupName(storageName, key string) string {
 // externalRestoreSource points a Neo4jRestore at the artifact of an external
 // Backup. The servers read it with the credentials of the Instance's backup
 // storage, so the storage must be registered on the Instance.
-func externalRestoreSource(c *controller.Context, backup *backupv1alpha1.Backup) (neo4jv1.RestoreSource, string, error) {
+func externalRestoreSource(c *controller.Context, backup *backupv1.Backup) (neo4jv1.RestoreSource, string, error) {
 	external := backup.Spec.Origin.External
 	if external == nil {
 		return neo4jv1.RestoreSource{}, "", fmt.Errorf("external Backup %q has no origin.external", backup.Name)

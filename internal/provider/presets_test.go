@@ -10,7 +10,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/yaml"
 
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller/validationtest"
 
 	"github.com/openeverest/provider-neo4j/internal/common"
@@ -23,7 +23,7 @@ const (
 
 type chartPreset struct {
 	enabled  bool
-	instance *corev1alpha1.Instance
+	instance *oecorev1.Instance
 }
 
 // chartPresets returns the ClusterInstancePresets in the chart's values, keyed
@@ -50,7 +50,7 @@ func chartPresets(t *testing.T) map[string]chartPreset {
 	presets := map[string]chartPreset{}
 	for _, p := range values.Presets {
 		require.NotEmpty(t, p.Name)
-		var spec corev1alpha1.ClusterInstancePresetSpec
+		var spec oecorev1.ClusterInstancePresetSpec
 		// Strict, like the API server: a field the Instance does not have
 		// would be pruned from the preset without notice.
 		require.NoError(t, yaml.UnmarshalStrict(p.Spec, &spec), "preset %s", p.Name)
@@ -58,7 +58,7 @@ func chartPresets(t *testing.T) map[string]chartPreset {
 		spec.ProviderRef.Name = values.Provider.Name
 
 		name := values.Provider.ShortName + "-" + p.Name
-		presets[name] = chartPreset{enabled: p.Enabled, instance: &corev1alpha1.Instance{
+		presets[name] = chartPreset{enabled: p.Enabled, instance: &oecorev1.Instance{
 			ObjectMeta: metav1.ObjectMeta{Name: "from-" + name, Namespace: "default"},
 			Spec:       spec.InstanceSpec,
 		}}
@@ -74,7 +74,7 @@ func TestChartPresets(t *testing.T) {
 	t.Parallel()
 	data, err := os.ReadFile(providerSpecPath)
 	require.NoError(t, err)
-	var provider corev1alpha1.Provider
+	var provider oecorev1.Provider
 	require.NoError(t, yaml.Unmarshal(data, &provider))
 	require.NotEmpty(t, provider.Spec.DefaultVersion)
 

@@ -9,15 +9,15 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/validation/field"
 
-	commonv1alpha1 "github.com/openeverest/openeverest/api/v2/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-neo4j/definition"
 	"github.com/openeverest/provider-neo4j/internal/common"
 )
 
-func tlsInstance(t *testing.T, topology string, tls map[string]any) *corev1alpha1.Instance {
+func tlsInstance(t *testing.T, topology string, tls map[string]any) *oecorev1.Instance {
 	t.Helper()
 	params := map[string]any{}
 	if topology == common.TopologyCluster {
@@ -32,14 +32,14 @@ func tlsInstance(t *testing.T, topology string, tls map[string]any) *corev1alpha
 		one := int32(1)
 		engine.Replicas = &one
 	}
-	return &corev1alpha1.Instance{
+	return &oecorev1.Instance{
 		ObjectMeta: metav1.ObjectMeta{Name: "graph", Namespace: "default", UID: "graph-uid"},
-		Spec: corev1alpha1.InstanceSpec{
-			ProviderRef: commonv1alpha1.ObjectRef{Name: common.ProviderName},
-			Topology:    &corev1alpha1.TopologySpec{Type: topology},
+		Spec: oecorev1.InstanceSpec{
+			ProviderRef: commonv1.ObjectRef{Name: common.ProviderName},
+			Topology:    &oecorev1.TopologySpec{Type: topology},
 			Version:     "2026.07.1",
 			Parameters:  rawExtension(t, params),
-			Components:  map[string]corev1alpha1.ComponentSpec{common.ComponentEngine: engine},
+			Components:  map[string]oecorev1.ComponentSpec{common.ComponentEngine: engine},
 		},
 	}
 }
@@ -229,7 +229,7 @@ func TestApproveAdditionalNames(t *testing.T) {
 	run := func(t *testing.T, approved string, live *neo4jv1.Neo4j) (*controller.Context, []string) {
 		t.Helper()
 		in := tlsInstance(t, common.TopologyStandalone, map[string]any{"additionalNames": names})
-		in.Spec.Maintenance = &corev1alpha1.MaintenanceSpec{Approved: approved}
+		in.Spec.Maintenance = &oecorev1.MaintenanceSpec{Approved: approved}
 		var c *controller.Context
 		if live != nil {
 			c = testContext(t, in, live)

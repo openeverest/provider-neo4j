@@ -17,8 +17,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	commonv1alpha1 "github.com/openeverest/openeverest/api/v2/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-neo4j/definition"
@@ -60,13 +60,13 @@ func useFakePasswords(t *testing.T, password string) *fakePasswords {
 	return fake
 }
 
-func credentialsInstance(t *testing.T) *corev1alpha1.Instance {
+func credentialsInstance(t *testing.T) *oecorev1.Instance {
 	t.Helper()
-	return &corev1alpha1.Instance{
+	return &oecorev1.Instance{
 		ObjectMeta: metav1.ObjectMeta{Name: "graph", Namespace: "db"},
-		Spec: corev1alpha1.InstanceSpec{
-			ProviderRef:   commonv1alpha1.ObjectRef{Name: common.ProviderName},
-			UserSecretRef: &commonv1alpha1.SecretRef{Name: "graph-user"},
+		Spec: oecorev1.InstanceSpec{
+			ProviderRef:   commonv1.ObjectRef{Name: common.ProviderName},
+			UserSecretRef: &commonv1.SecretRef{Name: "graph-user"},
 			Parameters: rawExtension(t, definition.Parameters{
 				TLS: &definition.TLSParameters{Mode: definition.TLSModeDisabled},
 			}),
@@ -86,7 +86,7 @@ func authSecret(name, auth string) *corev1.Secret {
 func controlledAuthSecret(name, auth string) *corev1.Secret {
 	secret := authSecret(name, auth)
 	secret.OwnerReferences = []metav1.OwnerReference{{
-		APIVersion: corev1alpha1.GroupVersion.String(),
+		APIVersion: oecorev1.GroupVersion.String(),
 		Kind:       "Instance",
 		Name:       "graph",
 		Controller: ptr.To(true),
@@ -207,11 +207,11 @@ func TestInvalidAuth(t *testing.T) {
 
 func TestEnqueueUserSecretInstances(t *testing.T) {
 	scheme := runtime.NewScheme()
-	require.NoError(t, corev1alpha1.AddToScheme(scheme))
+	require.NoError(t, oecorev1.AddToScheme(scheme))
 	uses := credentialsInstance(t)
 	other := credentialsInstance(t)
 	other.Name = "other"
-	other.Spec.UserSecretRef = &commonv1alpha1.SecretRef{Name: "other-user"}
+	other.Spec.UserSecretRef = &commonv1.SecretRef{Name: "other-user"}
 	noRef := credentialsInstance(t)
 	noRef.Name = "no-ref"
 	noRef.Spec.UserSecretRef = nil

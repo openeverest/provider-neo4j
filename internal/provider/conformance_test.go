@@ -3,7 +3,7 @@ package provider
 import (
 	"testing"
 
-	monitoringv1alpha1 "github.com/openeverest/openeverest/api/v2/monitoring/v1alpha1"
+	monitoringv1 "github.com/openeverest/openeverest/api/v2/monitoring/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/conformance"
 )
 
@@ -23,7 +23,7 @@ func TestUISchemaIsReconciled(t *testing.T) {
 	p := New()
 	// The runtime registers the monitoring API itself; the harness only
 	// knows the provider's own scheme.
-	p.SchemeFuncs = append(p.SchemeFuncs, monitoringv1alpha1.AddToScheme)
+	p.SchemeFuncs = append(p.SchemeFuncs, monitoringv1.AddToScheme)
 	conformance.UISchemaIsReconciled(t, conformance.Config{
 		Provider:     p,
 		Unverifiable: unverifiable,

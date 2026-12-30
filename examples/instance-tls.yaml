@@ -1,6 +1,6 @@
 # Bring your own CA: a cert-manager ClusterIssuer signs the certificates, and
 # clients reach the instance as graph.company.com with full verification.
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: graph

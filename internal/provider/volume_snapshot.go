@@ -17,9 +17,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/api/v2/backup/v1alpha1"
-	commonv1alpha1 "github.com/openeverest/openeverest/api/v2/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-neo4j/internal/common"
@@ -112,14 +112,14 @@ func isNoMatch(err error) bool {
 	return err != nil && apimeta.IsNoMatchError(err)
 }
 
-func syncVolumeSnapshotBackup(c *controller.Context, backup *backupv1alpha1.Backup) (controller.BackupExecutionStatus, error) {
+func syncVolumeSnapshotBackup(c *controller.Context, backup *backupv1.Backup) (controller.BackupExecutionStatus, error) {
 	vs := newVolumeSnapshot()
 	err := c.Client().Get(c.Context(), client.ObjectKey{Namespace: backup.Namespace, Name: backup.Name}, vs)
 	switch {
 	case apierrors.IsNotFound(err):
 		if backup.Status.OperatorBackupRef != nil {
 			return controller.BackupExecutionStatus{
-				State:             backupv1alpha1.BackupStateFailed,
+				State:             backupv1.BackupStateFailed,
 				OperatorBackupRef: backup.Status.OperatorBackupRef,
 				Message:           fmt.Sprintf("VolumeSnapshot %q no longer exists", backup.Name),
 			}, nil
@@ -137,7 +137,7 @@ func syncVolumeSnapshotBackup(c *controller.Context, backup *backupv1alpha1.Back
 		}
 	case isNoMatch(err):
 		return controller.BackupExecutionStatus{
-			State:   backupv1alpha1.BackupStateFailed,
+			State:   backupv1.BackupStateFailed,
 			Message: "the cluster has no VolumeSnapshot API: install the CSI external-snapshotter",
 		}, nil
 	case err != nil:
@@ -152,13 +152,13 @@ func volumeSnapshotBackupBlocker(c *controller.Context) (*controller.BackupExecu
 	in := c.Instance()
 	if in.Spec.Backup == nil || !in.Spec.Backup.Enabled || in.Spec.Backup.VolumeSnapshot == nil {
 		return &controller.BackupExecutionStatus{
-			State:   backupv1alpha1.BackupStateFailed,
+			State:   backupv1.BackupStateFailed,
 			Message: fmt.Sprintf("Instance %q does not enable volume snapshot backups in spec.backup.volumeSnapshot", in.Name),
 		}, nil
 	}
 	if in.GetTopologyType() != common.TopologyStandalone {
 		return &controller.BackupExecutionStatus{
-			State:   backupv1alpha1.BackupStateFailed,
+			State:   backupv1.BackupStateFailed,
 			Message: "volume snapshot backups need the standalone topology",
 		}, nil
 	}
@@ -171,21 +171,21 @@ func volumeSnapshotBackupBlocker(c *controller.Context) (*controller.BackupExecu
 	}
 	if !resolved.Apply() {
 		return &controller.BackupExecutionStatus{
-			State: backupv1alpha1.BackupStatePending, Message: resolved.Message,
+			State: backupv1.BackupStatePending, Message: resolved.Message,
 		}, nil
 	}
 	pvc := &corev1.PersistentVolumeClaim{}
 	if err := c.Get(pvc, dataPVCName(c.Name())); err != nil {
 		if apierrors.IsNotFound(err) {
 			return &controller.BackupExecutionStatus{
-				State: backupv1alpha1.BackupStatePending, Message: "waiting for the Neo4j data volume",
+				State: backupv1.BackupStatePending, Message: "waiting for the Neo4j data volume",
 			}, nil
 		}
 		return nil, fmt.Errorf("get data volume: %w", err)
 	}
 	if pvc.Status.Phase != corev1.ClaimBound {
 		return &controller.BackupExecutionStatus{
-			State: backupv1alpha1.BackupStatePending, Message: "waiting for the Neo4j data volume to be bound",
+			State: backupv1.BackupStatePending, Message: "waiting for the Neo4j data volume to be bound",
 		}, nil
 	}
 	return nil, nil
@@ -217,13 +217,13 @@ func checkpoint(c *controller.Context) {
 	}
 }
 
-func createVolumeSnapshot(c *controller.Context, backup *backupv1alpha1.Backup) (*unstructured.Unstructured, error) {
+func createVolumeSnapshot(c *controller.Context, backup *backupv1.Backup) (*unstructured.Unstructured, error) {
 	vs := newVolumeSnapshot()
 	vs.SetName(backup.Name)
 	vs.SetNamespace(backup.Namespace)
 	vs.SetLabels(map[string]string{
-		"app.kubernetes.io/instance":   c.Name(),
-		"app.kubernetes.io/managed-by": "everest",
+		controller.InstanceLabel:       c.Name(),
+		"app.kubernetes.io/managed-by": "openeverest",
 	})
 	// An annotation, not a label: a Backup name can be longer than a label
 	// value may be.
@@ -245,8 +245,8 @@ func createVolumeSnapshot(c *controller.Context, backup *backupv1alpha1.Backup) 
 
 func volumeSnapshotStatus(vs *unstructured.Unstructured) controller.BackupExecutionStatus {
 	out := controller.BackupExecutionStatus{
-		State: backupv1alpha1.BackupStateRunning,
-		OperatorBackupRef: &commonv1alpha1.TypedObjectRef{
+		State: backupv1.BackupStateRunning,
+		OperatorBackupRef: &commonv1.TypedObjectRef{
 			Group: volumeSnapshotGroup, Kind: volumeSnapshotKind, Name: vs.GetName(),
 		},
 	}
@@ -262,7 +262,7 @@ func volumeSnapshotStatus(vs *unstructured.Unstructured) controller.BackupExecut
 	if !ready {
 		return out
 	}
-	out.State = backupv1alpha1.BackupStateSucceeded
+	out.State = backupv1.BackupStateSucceeded
 	out.Message = ""
 	if at, _, _ := unstructured.NestedString(vs.Object, "status", "creationTime"); at != "" {
 		if t, err := time.Parse(time.RFC3339, at); err == nil {
@@ -280,8 +280,8 @@ func volumeSnapshotStatus(vs *unstructured.Unstructured) controller.BackupExecut
 
 // cleanupVolumeSnapshotBackup deletes the snapshot under the Delete policy
 // and leaves it under Retain.
-func cleanupVolumeSnapshotBackup(c *controller.Context, backup *backupv1alpha1.Backup) (bool, error) {
-	if backup.Spec.DeletionPolicy == backupv1alpha1.BackupDeletionPolicyRetain {
+func cleanupVolumeSnapshotBackup(c *controller.Context, backup *backupv1.Backup) (bool, error) {
+	if backup.Spec.DeletionPolicy == backupv1.BackupDeletionPolicyRetain {
 		return true, nil
 	}
 	vs := newVolumeSnapshot()
@@ -308,10 +308,10 @@ func cleanupVolumeSnapshotBackup(c *controller.Context, backup *backupv1alpha1.B
 // Sync did before it created Neo4j: the data volume was created from the
 // snapshot. A running Neo4j cannot take a new data volume, so a snapshot
 // cannot be restored in place.
-func syncVolumeSnapshotRestore(c *controller.Context, restore *backupv1alpha1.Restore, source *backupv1alpha1.Backup) (controller.RestoreExecutionStatus, error) {
+func syncVolumeSnapshotRestore(c *controller.Context, restore *backupv1.Restore, source *backupv1.Backup) (controller.RestoreExecutionStatus, error) {
 	if !isDataSourceRestore(c, restore) {
 		return controller.RestoreExecutionStatus{
-			State: backupv1alpha1.RestoreStateFailed,
+			State: backupv1.RestoreStateFailed,
 			Message: "a volume snapshot backup cannot be restored into a running Instance: " +
 				"create a new Instance with spec.dataSource naming the Backup",
 		}, nil
@@ -320,27 +320,27 @@ func syncVolumeSnapshotRestore(c *controller.Context, restore *backupv1alpha1.Re
 	if err := c.Get(pvc, dataPVCName(c.Name())); err != nil {
 		if apierrors.IsNotFound(err) {
 			return controller.RestoreExecutionStatus{
-				State: backupv1alpha1.RestoreStatePending, Message: "waiting for the data volume to be created from the snapshot",
+				State: backupv1.RestoreStatePending, Message: "waiting for the data volume to be created from the snapshot",
 			}, nil
 		}
 		return controller.RestoreExecutionStatus{}, fmt.Errorf("get data volume: %w", err)
 	}
 	if pvc.Annotations[seedBackupAnnotation] != source.Name {
 		return controller.RestoreExecutionStatus{
-			State: backupv1alpha1.RestoreStateFailed,
+			State: backupv1.RestoreStateFailed,
 			Message: fmt.Sprintf("data volume %q was not created from Backup %q; delete the Instance and its data volume, then create it again",
 				pvc.Name, source.Name),
 		}, nil
 	}
 	if pvc.Annotations[seedPreparedAnnotation] != "true" {
 		return controller.RestoreExecutionStatus{
-			State: backupv1alpha1.RestoreStateRunning, Message: "preparing the data volume created from the snapshot",
+			State: backupv1.RestoreStateRunning, Message: "preparing the data volume created from the snapshot",
 		}, nil
 	}
 	now := metav1.Now()
 	return controller.RestoreExecutionStatus{
-		State: backupv1alpha1.RestoreStateSucceeded,
-		OperatorRestoreRef: &commonv1alpha1.TypedObjectRef{
+		State: backupv1.RestoreStateSucceeded,
+		OperatorRestoreRef: &commonv1.TypedObjectRef{
 			Kind: "PersistentVolumeClaim", Name: pvc.Name,
 		},
 		CompletedAt: &now,
@@ -356,18 +356,18 @@ func syncVolumeSnapshotRestore(c *controller.Context, restore *backupv1alpha1.Re
 // seed.
 func seedFromVolumeSnapshot(c *controller.Context) error {
 	ds := c.Instance().Spec.DataSource
-	if ds == nil || ds.Type != backupv1alpha1.DataSourceTypeBackup || ds.Backup == nil {
+	if ds == nil || ds.Type != backupv1.DataSourceTypeBackup || ds.Backup == nil {
 		return nil
 	}
 	if exists, err := c.Exists(&neo4jv1.Neo4j{}, c.Name()); err != nil || exists {
 		return err
 	}
-	source := &backupv1alpha1.Backup{}
+	source := &backupv1.Backup{}
 	if err := c.Get(source, ds.Backup.BackupRef.Name); err != nil {
 		if apierrors.IsNotFound(err) {
 			// ReconcileDataSource reports a missing Backup once Neo4j runs;
 			// a snapshot source cannot wait that long.
-			return holdSeed(c, false, corev1alpha1.ReasonDataSourceWaitingForCluster,
+			return holdSeed(c, false, oecorev1.ReasonDataSourceWaitingForCluster,
 				fmt.Sprintf("waiting for Backup %q", ds.Backup.BackupRef.Name))
 		}
 		return fmt.Errorf("get data source Backup: %w", err)
@@ -376,11 +376,11 @@ func seedFromVolumeSnapshot(c *controller.Context) error {
 		return nil
 	}
 	switch source.Status.State {
-	case backupv1alpha1.BackupStateSucceeded:
-	case backupv1alpha1.BackupStateFailed:
+	case backupv1.BackupStateSucceeded:
+	case backupv1.BackupStateFailed:
 		return failSeed(c, fmt.Sprintf("Backup %q failed", source.Name))
 	default:
-		return holdSeed(c, false, corev1alpha1.ReasonDataSourceWaitingForCluster,
+		return holdSeed(c, false, oecorev1.ReasonDataSourceWaitingForCluster,
 			fmt.Sprintf("waiting for Backup %q to succeed", source.Name))
 	}
 
@@ -392,7 +392,7 @@ func seedFromVolumeSnapshot(c *controller.Context) error {
 	case err != nil:
 		return fmt.Errorf("get data volume: %w", err)
 	case pvc.Annotations[seedBackupAnnotation] != source.Name:
-		return holdSeed(c, true, corev1alpha1.ReasonDataSourceWaitingForCluster,
+		return holdSeed(c, true, oecorev1.ReasonDataSourceWaitingForCluster,
 			fmt.Sprintf("data volume %q already exists and was not created from Backup %q: delete it to seed the Instance",
 				pvc.Name, source.Name))
 	case pvc.Annotations[seedPreparedAnnotation] == "true":
@@ -418,12 +418,12 @@ func holdSeed(c *controller.Context, blocked bool, reason, message string) error
 func failSeed(c *controller.Context, message string) error {
 	c.SetDataSourceStatus(controller.DataSourceStatus{
 		Done: true, State: controller.DataSourceStateFailed,
-		Reason: corev1alpha1.ReasonDataSourceFailed, Message: message,
+		Reason: oecorev1.ReasonDataSourceFailed, Message: message,
 	})
 	return controller.WaitForDuration(message, seedHeldAgain)
 }
 
-func createSeedVolume(c *controller.Context, source *backupv1alpha1.Backup) error {
+func createSeedVolume(c *controller.Context, source *backupv1.Backup) error {
 	vs := newVolumeSnapshot()
 	err := c.Client().Get(c.Context(), client.ObjectKey{Namespace: source.Namespace, Name: source.Name}, vs)
 	if apierrors.IsNotFound(err) || isNoMatch(err) {
@@ -433,7 +433,7 @@ func createSeedVolume(c *controller.Context, source *backupv1alpha1.Backup) erro
 		return fmt.Errorf("get VolumeSnapshot: %w", err)
 	}
 	if ready, _, _ := unstructured.NestedBool(vs.Object, "status", "readyToUse"); !ready {
-		return holdSeed(c, false, corev1alpha1.ReasonDataSourceWaitingForCluster,
+		return holdSeed(c, false, oecorev1.ReasonDataSourceWaitingForCluster,
 			fmt.Sprintf("waiting for VolumeSnapshot %q to be ready", vs.GetName()))
 	}
 
@@ -476,7 +476,7 @@ func createSeedVolume(c *controller.Context, source *backupv1alpha1.Backup) erro
 	if err := c.Client().Create(c.Context(), pvc); err != nil && !apierrors.IsAlreadyExists(err) {
 		return fmt.Errorf("create data volume from VolumeSnapshot: %w", err)
 	}
-	return holdSeed(c, false, corev1alpha1.ReasonDataSourceRestoring,
+	return holdSeed(c, false, oecorev1.ReasonDataSourceRestoring,
 		fmt.Sprintf("creating data volume %q from VolumeSnapshot %q", pvc.Name, vs.GetName()))
 }
 
@@ -495,7 +495,7 @@ func prepareSeedVolume(c *controller.Context, pvc *corev1.PersistentVolumeClaim)
 		if err := c.Apply(job); err != nil {
 			return fmt.Errorf("create seed Job: %w", err)
 		}
-		return holdSeed(c, false, corev1alpha1.ReasonDataSourceRestoring, "preparing the restored data volume")
+		return holdSeed(c, false, oecorev1.ReasonDataSourceRestoring, "preparing the restored data volume")
 	}
 	if err != nil {
 		return fmt.Errorf("get seed Job: %w", err)
@@ -522,7 +522,7 @@ func prepareSeedVolume(c *controller.Context, pvc *corev1.PersistentVolumeClaim)
 			return failSeed(c, fmt.Sprintf("preparing the restored data volume failed: %s", cond.Message))
 		}
 	}
-	return holdSeed(c, false, corev1alpha1.ReasonDataSourceRestoring, "preparing the restored data volume")
+	return holdSeed(c, false, oecorev1.ReasonDataSourceRestoring, "preparing the restored data volume")
 }
 
 // seedScript keeps the restored user databases and drops what identifies the

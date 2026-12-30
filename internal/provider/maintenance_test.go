@@ -16,9 +16,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/api/v2/backup/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
-	monitoringv1alpha1 "github.com/openeverest/openeverest/api/v2/monitoring/v1alpha1"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	monitoringv1 "github.com/openeverest/openeverest/api/v2/monitoring/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-neo4j/internal/common"
@@ -30,12 +30,12 @@ func TestProviderUpgradeWaitsForMaintenance(t *testing.T) {
 	require.NotEmpty(t, release)
 	token := upgradeTokenPrefix + release
 
-	newClient := func(t *testing.T, in *corev1alpha1.Instance) client.Client {
+	newClient := func(t *testing.T, in *oecorev1.Instance) client.Client {
 		t.Helper()
 		scheme := runtime.NewScheme()
 		for _, add := range []func(*runtime.Scheme) error{
 			corev1.AddToScheme, appsv1.AddToScheme, cmapi.AddToScheme, neo4jv1.AddToScheme,
-			corev1alpha1.AddToScheme, backupv1alpha1.AddToScheme, monitoringv1alpha1.AddToScheme,
+			oecorev1.AddToScheme, backupv1.AddToScheme, monitoringv1.AddToScheme,
 		} {
 			require.NoError(t, add(scheme))
 		}
@@ -51,7 +51,7 @@ func TestProviderUpgradeWaitsForMaintenance(t *testing.T) {
 		return fake.NewClientBuilder().WithScheme(scheme).WithObjects(providerSpecFixture(t), in).
 			WithInterceptorFuncs(interceptor.Funcs{Apply: dryRunApply}).Build()
 	}
-	sync := func(t *testing.T, cl client.Client, in *corev1alpha1.Instance) *controller.Context {
+	sync := func(t *testing.T, cl client.Client, in *oecorev1.Instance) *controller.Context {
 		t.Helper()
 		c := controller.NewContext(context.Background(), cl, in, common.ProviderName)
 		require.NoError(t, New().Sync(c))
@@ -65,7 +65,7 @@ func TestProviderUpgradeWaitsForMaintenance(t *testing.T) {
 	}
 	// previousRelease applies what release 0.0.1 built: an HTTPS listener
 	// without TLS, which later releases drop.
-	previousRelease := func(t *testing.T, cl client.Client, in *corev1alpha1.Instance) {
+	previousRelease := func(t *testing.T, cl client.Client, in *oecorev1.Instance) {
 		t.Helper()
 		c := controller.NewContext(context.Background(), cl, in, common.ProviderName)
 		old, err := buildNeo4j(c)
@@ -74,7 +74,7 @@ func TestProviderUpgradeWaitsForMaintenance(t *testing.T) {
 		old.Annotations = map[string]string{releaseAnnotation: "0.0.1"}
 		require.NoError(t, c.Apply(old))
 	}
-	standalone := func(t *testing.T, maintenance *corev1alpha1.MaintenanceSpec) *corev1alpha1.Instance {
+	standalone := func(t *testing.T, maintenance *oecorev1.MaintenanceSpec) *oecorev1.Instance {
 		t.Helper()
 		in := tlsInstance(t, common.TopologyStandalone, map[string]any{"mode": "disabled"})
 		in.Spec.Maintenance = maintenance
@@ -105,7 +105,7 @@ func TestProviderUpgradeWaitsForMaintenance(t *testing.T) {
 	})
 	t.Run("approval applies", func(t *testing.T) {
 		t.Parallel()
-		in := standalone(t, &corev1alpha1.MaintenanceSpec{Approved: token})
+		in := standalone(t, &oecorev1.MaintenanceSpec{Approved: token})
 		cl := newClient(t, in)
 		previousRelease(t, cl, in)
 		c := sync(t, cl, in)
@@ -116,7 +116,7 @@ func TestProviderUpgradeWaitsForMaintenance(t *testing.T) {
 	})
 	t.Run("standing tolerance applies", func(t *testing.T) {
 		t.Parallel()
-		in := standalone(t, &corev1alpha1.MaintenanceSpec{AutoApproveUpTo: corev1alpha1.MaintenanceDowntime})
+		in := standalone(t, &oecorev1.MaintenanceSpec{AutoApproveUpTo: oecorev1.MaintenanceDowntime})
 		cl := newClient(t, in)
 		previousRelease(t, cl, in)
 		c := sync(t, cl, in)
@@ -181,7 +181,7 @@ func TestProviderUpgradeWaitsForMaintenance(t *testing.T) {
 		assert.Equal(t, controller.MaintenanceRollingRestart, pending[0].Severity)
 		assert.Nil(t, live(t, cl).Spec.Scheduling)
 
-		in.Spec.Maintenance = &corev1alpha1.MaintenanceSpec{Approved: token}
+		in.Spec.Maintenance = &oecorev1.MaintenanceSpec{Approved: token}
 		c = sync(t, cl, in)
 		assert.Empty(t, c.GetPendingMaintenance())
 		got := live(t, cl).Spec.Scheduling

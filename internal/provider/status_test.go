@@ -9,8 +9,8 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/utils/ptr"
 
-	commonv1alpha1 "github.com/openeverest/openeverest/api/v2/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-neo4j/internal/common"
@@ -212,7 +212,7 @@ func TestObserve(t *testing.T) {
 			}),
 			available:   controller.Available,
 			messagePart: "Upgrading Neo4j from 2026.07.1 to 2026.08.0 (1 of 3 servers upgraded)",
-			operations:  []string{corev1alpha1.ConditionUpgrading},
+			operations:  []string{oecorev1.ConditionUpgrading},
 		},
 		{
 			name: "storage resize",
@@ -222,7 +222,7 @@ func TestObserve(t *testing.T) {
 			}),
 			available:   controller.Available,
 			messagePart: "Waiting for Neo4j servers",
-			operations:  []string{corev1alpha1.ConditionStorageResizing},
+			operations:  []string{oecorev1.ConditionStorageResizing},
 		},
 		{
 			name: "operator refuses a downgrade of the current spec",
@@ -277,13 +277,13 @@ func TestObserve(t *testing.T) {
 				o := standalone(func(n *neo4jv1.Neo4j, _ *appsv1.StatefulSet) {
 					setCond(n, metav1.Condition{Type: neo4jConditionError, Status: metav1.ConditionTrue, Reason: "ReconcileFailed", Message: "bolt unavailable"})
 				})
-				o.restore = &restoreInProgress{reason: corev1alpha1.ConditionRestoring, message: "Restore r1 is running"}
+				o.restore = &restoreInProgress{reason: oecorev1.ConditionRestoring, message: "Restore r1 is running"}
 				return o
 			}(),
 			available:       controller.Unavailable,
-			availableReason: corev1alpha1.ConditionRestoring,
+			availableReason: oecorev1.ConditionRestoring,
 			messagePart:     "Restore r1 is running",
-			operations:      []string{corev1alpha1.ConditionRestoring},
+			operations:      []string{oecorev1.ConditionRestoring},
 		},
 	}
 	for _, tt := range tests {
@@ -313,12 +313,12 @@ func TestObserve(t *testing.T) {
 }
 
 func TestWithDesiredReplicas(t *testing.T) {
-	instance := &corev1alpha1.Instance{
+	instance := &oecorev1.Instance{
 		ObjectMeta: metav1.ObjectMeta{Name: "db", Namespace: "default"},
-		Spec: corev1alpha1.InstanceSpec{
-			ProviderRef: commonv1alpha1.ObjectRef{Name: common.ProviderName},
-			Topology:    &corev1alpha1.TopologySpec{Type: common.TopologyCluster},
-			Components: map[string]corev1alpha1.ComponentSpec{
+		Spec: oecorev1.InstanceSpec{
+			ProviderRef: commonv1.ObjectRef{Name: common.ProviderName},
+			Topology:    &oecorev1.TopologySpec{Type: common.TopologyCluster},
+			Components: map[string]oecorev1.ComponentSpec{
 				common.ComponentEngine: {},
 				common.ComponentRead:   {Replicas: ptr.To[int32](2)},
 			},
@@ -330,7 +330,7 @@ func TestWithDesiredReplicas(t *testing.T) {
 		{Component: common.ComponentRead, Desired: 2},
 	}, st.DesiredReplicas)
 
-	instance.Spec.Topology = &corev1alpha1.TopologySpec{Type: common.TopologyStandalone}
+	instance.Spec.Topology = &oecorev1.TopologySpec{Type: common.TopologyStandalone}
 	st = withDesiredReplicas(testContext(t, instance), controller.Status{})
 	assert.Equal(t, []controller.ComponentReplicas{{Component: common.ComponentEngine, Desired: 1}}, st.DesiredReplicas)
 }

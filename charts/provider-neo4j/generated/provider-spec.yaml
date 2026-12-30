@@ -109,6 +109,7 @@ spec:
               type: array
           type: object
       type: neo4j
+  defaultTopology: standalone
   defaultVersion: 2026.10.2
   monitoring:
     componentTypes:

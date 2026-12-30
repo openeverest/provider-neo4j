@@ -1,5 +1,5 @@
 # Two of three primaries are gone: the cluster takes no writes.
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: test-cluster

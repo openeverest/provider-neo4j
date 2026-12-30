@@ -17,8 +17,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/api/v2/backup/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-neo4j/internal/common"
@@ -172,14 +172,14 @@ func runningRestore(c *controller.Context) (*restoreInProgress, error) {
 		if message == "" {
 			message = "The instance is being seeded from its data source"
 		}
-		return &restoreInProgress{reason: corev1alpha1.ReasonSeeding, message: message, seeding: true}, nil
+		return &restoreInProgress{reason: oecorev1.ReasonSeeding, message: message, seeding: true}, nil
 	}
 	name, err := activeRestoreName(c)
 	if err != nil || name == "" {
 		return nil, err
 	}
 	return &restoreInProgress{
-		reason:  corev1alpha1.ConditionRestoring,
+		reason:  oecorev1.ConditionRestoring,
 		message: fmt.Sprintf("Restore %s is running", name),
 	}, nil
 }
@@ -187,7 +187,7 @@ func runningRestore(c *controller.Context) (*restoreInProgress, error) {
 // activeRestoreName returns the name of a Restore targeting the Instance that
 // has not reached a terminal state, or "" when there is none.
 func activeRestoreName(c *controller.Context) (string, error) {
-	restores := &backupv1alpha1.RestoreList{}
+	restores := &backupv1.RestoreList{}
 	if err := c.List(restores, client.MatchingFields{controller.IndexRestoreInstanceName: c.Name()}); err != nil {
 		return "", fmt.Errorf("list Restore resources for %q: %w", c.Name(), err)
 	}
@@ -198,7 +198,7 @@ func activeRestoreName(c *controller.Context) (string, error) {
 			continue
 		}
 		switch r.Status.State {
-		case backupv1alpha1.RestoreStateSucceeded, backupv1alpha1.RestoreStateFailed:
+		case backupv1.RestoreStateSucceeded, backupv1.RestoreStateFailed:
 		default:
 			names = append(names, r.Name)
 		}
@@ -234,14 +234,14 @@ func observe(o observation) controller.Status {
 	}
 
 	if o.restore != nil {
-		st = st.WithOperation(corev1alpha1.ConditionRestoring, o.restore.reason, o.restore.message)
+		st = st.WithOperation(oecorev1.ConditionRestoring, o.restore.reason, o.restore.message)
 	}
 	if up := o.neo4j.Status.Upgrade; upgradeInFlight(up) {
-		st = st.WithOperation(corev1alpha1.ConditionUpgrading, reasonRollingUpgrade, upgradeMessage(o.neo4j))
+		st = st.WithOperation(oecorev1.ConditionUpgrading, reasonRollingUpgrade, upgradeMessage(o.neo4j))
 	}
 	if cond := condition(o.neo4j, neo4jConditionStorageReady); cond != nil &&
 		cond.Status == metav1.ConditionFalse && cond.Reason == neo4jReasonStorageResizing {
-		st = st.WithOperation(corev1alpha1.ConditionStorageResizing, neo4jReasonStorageResizing,
+		st = st.WithOperation(oecorev1.ConditionStorageResizing, neo4jReasonStorageResizing,
 			orDefault(cond.Message, "Neo4j data volumes are being resized"))
 	}
 
@@ -259,7 +259,7 @@ func problems(neo4j *neo4jv1.Neo4j) []controller.Problem {
 		// after a fix the error still showing may be the one being fixed.
 		terminal := slices.Contains(terminalErrorReasons, cond.Reason) && cond.ObservedGeneration == neo4j.Generation
 		out = append(out, controller.Problem{
-			Reason:   orDefault(cond.Reason, corev1alpha1.ReasonEngineError),
+			Reason:   orDefault(cond.Reason, oecorev1.ReasonEngineError),
 			Message:  orDefault(cond.Message, "The Neo4j operator reports an error without a message"),
 			Terminal: terminal,
 		})
@@ -365,9 +365,9 @@ func availability(o observation) (controller.Availability, string, string) {
 	case offlineMode(neo4j):
 		return controller.Unavailable, reasonOfflineMaintenance, "Neo4j is in offline maintenance"
 	case o.restore != nil && o.restore.seeding:
-		return controller.Unavailable, corev1alpha1.ReasonLoadingData, "The instance is being seeded from its data source"
+		return controller.Unavailable, oecorev1.ReasonLoadingData, "The instance is being seeded from its data source"
 	case o.restore != nil:
-		return controller.Unavailable, corev1alpha1.ConditionRestoring, "A restore is replacing the data"
+		return controller.Unavailable, oecorev1.ConditionRestoring, "A restore is replacing the data"
 	}
 	established := neo4j.Status.Version != ""
 

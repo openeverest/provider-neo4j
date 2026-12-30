@@ -103,7 +103,7 @@ spec:
         - script:
             content: kubectl -n $NAMESPACE delete instance test-cluster --wait=false
         - wait:
-            apiVersion: core.openeverest.io/v1alpha1
+            apiVersion: core.openeverest.io/v1
             kind: Instance
             name: test-cluster
             timeout: 2m
