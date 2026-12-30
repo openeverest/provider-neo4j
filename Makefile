@@ -266,8 +266,8 @@ install-csi-snapshots: $(LOCALBIN) ## Install the VolumeSnapshot CRDs, the snaps
 
 .PHONY: install-crds
 install-crds: ## Install the OpenEverest CRDs of the core version pinned in go.mod, and the Neo4j operator CRDs the chart ships.
-	go mod download github.com/openeverest/openeverest/v2
-	kubectl apply --server-side --force-conflicts -f "$$(go list -m -f '{{.Dir}}' github.com/openeverest/openeverest/v2)/config/crd/bases"
+	go mod download github.com/openeverest/openeverest/api/v2
+	kubectl apply --server-side --force-conflicts -f "$$(go list -m -f '{{.Dir}}' github.com/openeverest/openeverest/api/v2)/crds"
 	kubectl apply --server-side --force-conflicts -f $(CHART_DIR)/crds
 
 .PHONY: deploy-provider-ci

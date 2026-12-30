@@ -6,9 +6,10 @@ import (
 	"sort"
 	"time"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/v2/api/backup/v1alpha1"
-	commonv1alpha1 "github.com/openeverest/openeverest/v2/api/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 	"github.com/robfig/cron/v3"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -67,16 +68,16 @@ func (s *VolumeSnapshotScheduler) SetupWithManager(mgr ctrl.Manager) error {
 	}
 	return ctrl.NewControllerManagedBy(mgr).
 		Named("neo4j-volume-snapshot-schedule").
-		For(&corev1alpha1.Instance{}, builder.WithPredicates(predicate.NewPredicateFuncs(func(obj client.Object) bool {
-			in, ok := obj.(*corev1alpha1.Instance)
+		For(&oecorev1.Instance{}, builder.WithPredicates(predicate.NewPredicateFuncs(func(obj client.Object) bool {
+			in, ok := obj.(*oecorev1.Instance)
 			return ok && in.Spec.ProviderRef.Name == common.ProviderName
 		}))).
-		Watches(&backupv1alpha1.Backup{}, handler.EnqueueRequestsFromMapFunc(scheduledBackupInstance)).
+		Watches(&backupv1.Backup{}, handler.EnqueueRequestsFromMapFunc(scheduledBackupInstance)).
 		Complete(s)
 }
 
 func scheduledBackupInstance(_ context.Context, obj client.Object) []reconcile.Request {
-	backup, ok := obj.(*backupv1alpha1.Backup)
+	backup, ok := obj.(*backupv1.Backup)
 	if !ok || backup.Spec.ScheduleName == "" || backup.Spec.VolumeSnapshot == nil || backup.Spec.Origin.InstanceRef == nil {
 		return nil
 	}
@@ -88,7 +89,7 @@ func scheduledBackupInstance(_ context.Context, obj client.Object) []reconcile.R
 // Reconcile creates the Backups that are due, deletes those past their
 // schedule's retention, and asks to be called again at the next fire time.
 func (s *VolumeSnapshotScheduler) Reconcile(ctx context.Context, req reconcile.Request) (reconcile.Result, error) {
-	in := &corev1alpha1.Instance{}
+	in := &oecorev1.Instance{}
 	if err := s.Client.Get(ctx, req.NamespacedName, in); err != nil {
 		return reconcile.Result{}, client.IgnoreNotFound(err)
 	}
@@ -97,11 +98,11 @@ func (s *VolumeSnapshotScheduler) Reconcile(ctx context.Context, req reconcile.R
 		return reconcile.Result{}, nil
 	}
 
-	list := &backupv1alpha1.BackupList{}
+	list := &backupv1.BackupList{}
 	if err := s.Client.List(ctx, list, client.InNamespace(in.Namespace)); err != nil {
 		return reconcile.Result{}, fmt.Errorf("list Backups: %w", err)
 	}
-	bySchedule := map[string][]*backupv1alpha1.Backup{}
+	bySchedule := map[string][]*backupv1.Backup{}
 	for i := range list.Items {
 		backup := &list.Items[i]
 		if backup.Spec.ScheduleName == "" || backup.Spec.VolumeSnapshot == nil ||
@@ -141,7 +142,7 @@ func (s *VolumeSnapshotScheduler) Reconcile(ctx context.Context, req reconcile.R
 				if err := s.Client.Create(ctx, backup); err != nil && !apierrors.IsAlreadyExists(err) {
 					return reconcile.Result{}, fmt.Errorf("create scheduled Backup %q: %w", backup.Name, err)
 				}
-				backups = append([]*backupv1alpha1.Backup{backup}, backups...)
+				backups = append([]*backupv1.Backup{backup}, backups...)
 			}
 		}
 
@@ -165,13 +166,13 @@ func (s *VolumeSnapshotScheduler) Reconcile(ctx context.Context, req reconcile.R
 
 // activeSnapshotSchedules returns the schedules that should run now: the
 // enabled ones of a running standalone Instance with backups on.
-func activeSnapshotSchedules(in *corev1alpha1.Instance) []corev1alpha1.InstanceVolumeSnapshotSchedule {
+func activeSnapshotSchedules(in *oecorev1.Instance) []oecorev1.InstanceVolumeSnapshotSchedule {
 	if in.Spec.ProviderRef.Name != common.ProviderName || !in.DeletionTimestamp.IsZero() || in.StopRequested() ||
 		in.GetTopologyType() != common.TopologyStandalone ||
 		in.Spec.Backup == nil || !in.Spec.Backup.Enabled || in.Spec.Backup.VolumeSnapshot == nil {
 		return nil
 	}
-	var active []corev1alpha1.InstanceVolumeSnapshotSchedule
+	var active []oecorev1.InstanceVolumeSnapshotSchedule
 	for _, schedule := range in.Spec.Backup.VolumeSnapshot.Schedules {
 		if schedule.Enabled {
 			active = append(active, schedule)
@@ -183,7 +184,7 @@ func activeSnapshotSchedules(in *corev1alpha1.Instance) []corev1alpha1.InstanceV
 // lastRun is when the schedule last fired. A schedule that never ran
 // counts from when the Instance was created, but no further back than
 // newScheduleGrace.
-func lastRun(in *corev1alpha1.Instance, newestFirst []*backupv1alpha1.Backup, now time.Time) time.Time {
+func lastRun(in *oecorev1.Instance, newestFirst []*backupv1.Backup, now time.Time) time.Time {
 	if len(newestFirst) > 0 {
 		return scheduledAt(newestFirst[0])
 	}
@@ -209,54 +210,54 @@ func dueFireTime(sched cron.Schedule, since, now time.Time) (time.Time, bool) {
 	return due, !due.IsZero()
 }
 
-func scheduledBackup(in *corev1alpha1.Instance, schedule string, at time.Time) *backupv1alpha1.Backup {
-	return &backupv1alpha1.Backup{
+func scheduledBackup(in *oecorev1.Instance, schedule string, at time.Time) *backupv1.Backup {
+	return &backupv1.Backup{
 		ObjectMeta: metav1.ObjectMeta{
 			// One name per fire time: creating it again is a no-op.
 			Name:      fmt.Sprintf("%s-%s-%s", in.Name, schedule, at.UTC().Format("200601021504")),
 			Namespace: in.Namespace,
 			Labels: map[string]string{
-				"app.kubernetes.io/instance":   in.Name,
-				"app.kubernetes.io/managed-by": "everest",
+				controller.InstanceLabel:       in.Name,
+				"app.kubernetes.io/managed-by": "openeverest",
 			},
 			Annotations: map[string]string{scheduledAtAnnotation: at.UTC().Format(time.RFC3339)},
 		},
-		Spec: backupv1alpha1.BackupSpec{
-			Origin: backupv1alpha1.BackupOrigin{
-				Type:        backupv1alpha1.BackupOriginTypeInstance,
-				InstanceRef: &commonv1alpha1.ObjectRef{Name: in.Name},
+		Spec: backupv1.BackupSpec{
+			Origin: backupv1.BackupOrigin{
+				Type:        backupv1.BackupOriginTypeInstance,
+				InstanceRef: &commonv1.ObjectRef{Name: in.Name},
 			},
 			ClassRef:       in.Spec.Backup.ClassRef,
-			VolumeSnapshot: &backupv1alpha1.BackupVolumeSnapshot{},
+			VolumeSnapshot: &backupv1.BackupVolumeSnapshot{},
 			ScheduleName:   schedule,
 			// Retention deletes old Backups; their snapshots must go too.
-			DeletionPolicy: backupv1alpha1.BackupDeletionPolicyDelete,
+			DeletionPolicy: backupv1.BackupDeletionPolicyDelete,
 		},
 	}
 }
 
-func scheduledAt(backup *backupv1alpha1.Backup) time.Time {
+func scheduledAt(backup *backupv1.Backup) time.Time {
 	if at, err := time.Parse(time.RFC3339, backup.Annotations[scheduledAtAnnotation]); err == nil {
 		return at
 	}
 	return backup.CreationTimestamp.Time
 }
 
-func sortNewestFirst(backups []*backupv1alpha1.Backup) {
+func sortNewestFirst(backups []*backupv1.Backup) {
 	sort.SliceStable(backups, func(i, j int) bool {
 		return scheduledAt(backups[i]).After(scheduledAt(backups[j]))
 	})
 }
 
-func finished(backup *backupv1alpha1.Backup) bool {
+func finished(backup *backupv1.Backup) bool {
 	switch backup.Status.State {
-	case backupv1alpha1.BackupStateSucceeded, backupv1alpha1.BackupStateFailed, backupv1alpha1.BackupStateError:
+	case backupv1.BackupStateSucceeded, backupv1.BackupStateFailed, backupv1.BackupStateError:
 		return true
 	}
 	return false
 }
 
-func unfinished(backups []*backupv1alpha1.Backup) *backupv1alpha1.Backup {
+func unfinished(backups []*backupv1.Backup) *backupv1.Backup {
 	for _, backup := range backups {
 		if !finished(backup) {
 			return backup
@@ -269,12 +270,12 @@ func unfinished(backups []*backupv1alpha1.Backup) *backupv1alpha1.Backup {
 // longer keeps. Only Succeeded Backups count towards it, and the newest
 // Succeeded one is always kept, so failing runs never leave the schedule
 // without a backup.
-func expiredBackups(retention *corev1alpha1.BackupScheduleRetention, newestFirst []*backupv1alpha1.Backup, now time.Time) ([]*backupv1alpha1.Backup, error) {
+func expiredBackups(retention *oecorev1.BackupScheduleRetention, newestFirst []*backupv1.Backup, now time.Time) ([]*backupv1.Backup, error) {
 	policy, err := backupRetention(retention)
 	if err != nil || policy == nil {
 		return nil, err
 	}
-	keep := func(succeeded int, backup *backupv1alpha1.Backup) bool {
+	keep := func(succeeded int, backup *backupv1.Backup) bool {
 		if policy.KeepLast != nil {
 			return succeeded < int(*policy.KeepLast)
 		}
@@ -283,13 +284,13 @@ func expiredBackups(retention *corev1alpha1.BackupScheduleRetention, newestFirst
 		}
 		return true
 	}
-	var expired []*backupv1alpha1.Backup
+	var expired []*backupv1.Backup
 	succeeded := 0
 	for _, backup := range newestFirst {
 		if !finished(backup) {
 			continue
 		}
-		ok := backup.Status.State == backupv1alpha1.BackupStateSucceeded
+		ok := backup.Status.State == backupv1.BackupStateSucceeded
 		if (ok && succeeded == 0) || keep(succeeded, backup) {
 			if ok {
 				succeeded++

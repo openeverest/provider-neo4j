@@ -1,4 +1,4 @@
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: test-exposure
@@ -6,8 +6,7 @@ spec:
   components:
     engine:
       service:
-        serviceType: LoadBalancer
-        loadBalancerService:
-          sourceRanges:
-            - 10.0.0.0/8
-            - 192.0.2.7
+        type: LoadBalancer
+        loadBalancerSourceRanges:
+          - 10.0.0.0/8
+          - 192.0.2.7

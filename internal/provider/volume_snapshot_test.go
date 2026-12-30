@@ -17,45 +17,45 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/v2/api/backup/v1alpha1"
-	commonv1alpha1 "github.com/openeverest/openeverest/v2/api/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	monitoringv1alpha1 "github.com/openeverest/openeverest/v2/api/monitoring/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	monitoringv1 "github.com/openeverest/openeverest/api/v2/monitoring/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-neo4j/definition"
 	"github.com/openeverest/provider-neo4j/internal/common"
 )
 
-func snapshotInstance(t *testing.T, className string) *corev1alpha1.Instance {
+func snapshotInstance(t *testing.T, className string) *oecorev1.Instance {
 	t.Helper()
 	engine := validEngine()
 	engine.Replicas = nil
-	return &corev1alpha1.Instance{
+	return &oecorev1.Instance{
 		ObjectMeta: metav1.ObjectMeta{Name: "graph", Namespace: "db", UID: "graph-uid"},
-		Spec: corev1alpha1.InstanceSpec{
-			ProviderRef: commonv1alpha1.ObjectRef{Name: common.ProviderName},
-			Topology:    &corev1alpha1.TopologySpec{Type: common.TopologyStandalone},
+		Spec: oecorev1.InstanceSpec{
+			ProviderRef: commonv1.ObjectRef{Name: common.ProviderName},
+			Topology:    &oecorev1.TopologySpec{Type: common.TopologyStandalone},
 			Parameters: rawExtension(t, definition.Parameters{
 				TLS: &definition.TLSParameters{Mode: definition.TLSModeDisabled},
 			}),
-			Components: map[string]corev1alpha1.ComponentSpec{common.ComponentEngine: engine},
-			Backup: &corev1alpha1.InstanceBackupSpec{
+			Components: map[string]oecorev1.ComponentSpec{common.ComponentEngine: engine},
+			Backup: &oecorev1.InstanceBackupSpec{
 				Enabled:        true,
-				ClassRef:       commonv1alpha1.ObjectRef{Name: "neo4j-backup"},
-				VolumeSnapshot: &corev1alpha1.InstanceBackupVolumeSnapshot{ClassName: className},
+				ClassRef:       commonv1.ObjectRef{Name: "neo4j-backup"},
+				VolumeSnapshot: &oecorev1.InstanceBackupVolumeSnapshot{ClassName: className},
 			},
 		},
 	}
 }
 
-func snapshotBackupClass() *backupv1alpha1.BackupClass {
-	return &backupv1alpha1.BackupClass{
+func snapshotBackupClass() *backupv1.BackupClass {
+	return &backupv1.BackupClass{
 		ObjectMeta: metav1.ObjectMeta{Name: "neo4j-backup"},
-		Spec: backupv1alpha1.BackupClassSpec{
-			ExecutionMode: backupv1alpha1.BackupExecutionModeProviderManaged,
-			VolumeSnapshot: &backupv1alpha1.BackupClassVolumeSnapshot{
-				ClassName: backupv1alpha1.VolumeSnapshotOptionSupported,
+		Spec: backupv1.BackupClassSpec{
+			ExecutionMode: backupv1.BackupExecutionModeProviderManaged,
+			VolumeSnapshot: &backupv1.BackupClassVolumeSnapshot{
+				ClassName: backupv1.VolumeSnapshotOptionSupported,
 			},
 		},
 	}
@@ -70,15 +70,15 @@ func snapshotClass(name string) *unstructured.Unstructured {
 	return class
 }
 
-func snapshotBackup(name string, policy backupv1alpha1.BackupDeletionPolicy) *backupv1alpha1.Backup {
-	return &backupv1alpha1.Backup{
+func snapshotBackup(name string, policy backupv1.BackupDeletionPolicy) *backupv1.Backup {
+	return &backupv1.Backup{
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "db"},
-		Spec: backupv1alpha1.BackupSpec{
-			Origin: backupv1alpha1.BackupOrigin{
-				Type: backupv1alpha1.BackupOriginTypeInstance, InstanceRef: &commonv1alpha1.ObjectRef{Name: "graph"},
+		Spec: backupv1.BackupSpec{
+			Origin: backupv1.BackupOrigin{
+				Type: backupv1.BackupOriginTypeInstance, InstanceRef: &commonv1.ObjectRef{Name: "graph"},
 			},
-			ClassRef:       commonv1alpha1.ObjectRef{Name: "neo4j-backup"},
-			VolumeSnapshot: &backupv1alpha1.BackupVolumeSnapshot{},
+			ClassRef:       commonv1.ObjectRef{Name: "neo4j-backup"},
+			VolumeSnapshot: &backupv1.BackupVolumeSnapshot{},
 			DeletionPolicy: policy,
 		},
 	}
@@ -91,15 +91,15 @@ func boundDataPVC() *corev1.PersistentVolumeClaim {
 	}
 }
 
-func snapshotContext(t *testing.T, instance *corev1alpha1.Instance, objects ...client.Object) (*controller.Context, client.Client) {
+func snapshotContext(t *testing.T, instance *oecorev1.Instance, objects ...client.Object) (*controller.Context, client.Client) {
 	t.Helper()
 	scheme := runtime.NewScheme()
 	require.NoError(t, corev1.AddToScheme(scheme))
 	require.NoError(t, batchv1.AddToScheme(scheme))
-	require.NoError(t, corev1alpha1.AddToScheme(scheme))
-	require.NoError(t, backupv1alpha1.AddToScheme(scheme))
+	require.NoError(t, oecorev1.AddToScheme(scheme))
+	require.NoError(t, backupv1.AddToScheme(scheme))
 	require.NoError(t, neo4jv1.AddToScheme(scheme))
-	require.NoError(t, monitoringv1alpha1.AddToScheme(scheme))
+	require.NoError(t, monitoringv1.AddToScheme(scheme))
 	for _, gvk := range []struct{ kind, list string }{
 		{volumeSnapshotKind, volumeSnapshotKind + "List"},
 		{volumeSnapshotClassGVK.Kind, volumeSnapshotClassGVK.Kind + "List"},
@@ -128,14 +128,14 @@ func getVolumeSnapshot(t *testing.T, cl client.Client, name string) *unstructure
 // ready to use.
 func TestSyncBackupTakesVolumeSnapshot(t *testing.T) {
 	t.Parallel()
-	backup := snapshotBackup("snap", backupv1alpha1.BackupDeletionPolicyDelete)
+	backup := snapshotBackup("snap", backupv1.BackupDeletionPolicyDelete)
 	c, cl := snapshotContext(t, snapshotInstance(t, "csi-snapclass"), backup, boundDataPVC(), snapshotClass("csi-snapclass"))
 
 	status, err := (&Provider{}).SyncBackup(c, backup)
 	require.NoError(t, err)
-	assert.Equal(t, backupv1alpha1.BackupStateRunning, status.State)
+	assert.Equal(t, backupv1.BackupStateRunning, status.State)
 	require.NotNil(t, status.OperatorBackupRef)
-	assert.Equal(t, commonv1alpha1.TypedObjectRef{Group: volumeSnapshotGroup, Kind: volumeSnapshotKind, Name: "snap"},
+	assert.Equal(t, commonv1.TypedObjectRef{Group: volumeSnapshotGroup, Kind: volumeSnapshotKind, Name: "snap"},
 		*status.OperatorBackupRef)
 
 	vs := getVolumeSnapshot(t, cl, "snap")
@@ -157,9 +157,9 @@ func TestSyncBackupTakesVolumeSnapshot(t *testing.T) {
 
 	status, err = (&Provider{}).SyncBackup(c, backup)
 	require.NoError(t, err)
-	assert.Equal(t, backupv1alpha1.BackupStateSucceeded, status.State)
+	assert.Equal(t, backupv1.BackupStateSucceeded, status.State)
 	require.NotNil(t, status.Size)
-	assert.Equal(t, "2147483648", *status.Size)
+	assert.Equal(t, int64(2147483648), status.Size.Value())
 	require.NotNil(t, status.CompletedAt)
 	assert.Equal(t, "2026-12-21T10:00:00Z", status.CompletedAt.UTC().Format("2006-01-02T15:04:05Z"))
 }
@@ -168,32 +168,32 @@ func TestSyncBackupVolumeSnapshotBlocked(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
 		name    string
-		mutate  func(*corev1alpha1.Instance)
+		mutate  func(*oecorev1.Instance)
 		objects []client.Object
-		want    backupv1alpha1.BackupState
+		want    backupv1.BackupState
 	}{
 		{
 			name:    "the Instance does not enable volume snapshots",
-			mutate:  func(in *corev1alpha1.Instance) { in.Spec.Backup.VolumeSnapshot = nil },
+			mutate:  func(in *oecorev1.Instance) { in.Spec.Backup.VolumeSnapshot = nil },
 			objects: []client.Object{boundDataPVC()},
-			want:    backupv1alpha1.BackupStateFailed,
+			want:    backupv1.BackupStateFailed,
 		},
 		{
 			name:    "the VolumeSnapshotClass does not exist",
-			mutate:  func(in *corev1alpha1.Instance) { in.Spec.Backup.VolumeSnapshot.ClassName = "missing" },
+			mutate:  func(in *oecorev1.Instance) { in.Spec.Backup.VolumeSnapshot.ClassName = "missing" },
 			objects: []client.Object{boundDataPVC()},
-			want:    backupv1alpha1.BackupStatePending,
+			want:    backupv1.BackupStatePending,
 		},
 		{
 			name:   "the data volume does not exist yet",
-			mutate: func(*corev1alpha1.Instance) {},
-			want:   backupv1alpha1.BackupStatePending,
+			mutate: func(*oecorev1.Instance) {},
+			want:   backupv1.BackupStatePending,
 		},
 		{
 			name:    "the data volume is not bound yet",
-			mutate:  func(*corev1alpha1.Instance) {},
+			mutate:  func(*oecorev1.Instance) {},
 			objects: []client.Object{unboundDataPVC()},
-			want:    backupv1alpha1.BackupStatePending,
+			want:    backupv1.BackupStatePending,
 		},
 	}
 	for _, tt := range tests {
@@ -201,7 +201,7 @@ func TestSyncBackupVolumeSnapshotBlocked(t *testing.T) {
 			t.Parallel()
 			instance := snapshotInstance(t, "")
 			tt.mutate(instance)
-			backup := snapshotBackup("snap", backupv1alpha1.BackupDeletionPolicyDelete)
+			backup := snapshotBackup("snap", backupv1.BackupDeletionPolicyDelete)
 			c, cl := snapshotContext(t, instance, append(tt.objects, backup)...)
 
 			status, err := (&Provider{}).SyncBackup(c, backup)
@@ -222,8 +222,8 @@ func unboundDataPVC() *corev1.PersistentVolumeClaim {
 
 func TestCleanupBackupFollowsDeletionPolicy(t *testing.T) {
 	t.Parallel()
-	for _, policy := range []backupv1alpha1.BackupDeletionPolicy{
-		backupv1alpha1.BackupDeletionPolicyDelete, backupv1alpha1.BackupDeletionPolicyRetain,
+	for _, policy := range []backupv1.BackupDeletionPolicy{
+		backupv1.BackupDeletionPolicyDelete, backupv1.BackupDeletionPolicyRetain,
 	} {
 		t.Run(string(policy), func(t *testing.T) {
 			t.Parallel()
@@ -237,7 +237,7 @@ func TestCleanupBackupFollowsDeletionPolicy(t *testing.T) {
 			done, err := (&Provider{}).CleanupBackup(c, backup)
 			require.NoError(t, err)
 			err = cl.Get(context.Background(), client.ObjectKey{Namespace: "db", Name: "snap"}, newVolumeSnapshot())
-			if policy == backupv1alpha1.BackupDeletionPolicyRetain {
+			if policy == backupv1.BackupDeletionPolicyRetain {
 				assert.True(t, done)
 				assert.NoError(t, err, "Retain keeps the snapshot")
 				return
@@ -254,7 +254,7 @@ func TestCleanupBackupFollowsDeletionPolicy(t *testing.T) {
 
 func TestCleanupBackupLeavesForeignSnapshot(t *testing.T) {
 	t.Parallel()
-	backup := snapshotBackup("snap", backupv1alpha1.BackupDeletionPolicyDelete)
+	backup := snapshotBackup("snap", backupv1.BackupDeletionPolicyDelete)
 	vs := newVolumeSnapshot()
 	vs.SetName("snap")
 	vs.SetNamespace("db")
@@ -275,21 +275,21 @@ func readySnapshot(name, restoreSize string) *unstructured.Unstructured {
 	return vs
 }
 
-func seededInstance(t *testing.T) *corev1alpha1.Instance {
+func seededInstance(t *testing.T) *oecorev1.Instance {
 	t.Helper()
 	in := snapshotInstance(t, "")
 	in.Name = "copy"
 	in.UID = "copy-uid"
-	in.Spec.DataSource = &backupv1alpha1.DataSource{
-		Type:   backupv1alpha1.DataSourceTypeBackup,
-		Backup: &backupv1alpha1.DataSourceBackup{BackupRef: commonv1alpha1.ObjectRef{Name: "snap"}},
+	in.Spec.DataSource = &backupv1.DataSource{
+		Type:   backupv1.DataSourceTypeBackup,
+		Backup: &backupv1.DataSourceBackup{BackupRef: commonv1.ObjectRef{Name: "snap"}},
 	}
 	return in
 }
 
-func succeededSnapshotBackup() *backupv1alpha1.Backup {
-	backup := snapshotBackup("snap", backupv1alpha1.BackupDeletionPolicyDelete)
-	backup.Status.State = backupv1alpha1.BackupStateSucceeded
+func succeededSnapshotBackup() *backupv1.Backup {
+	backup := snapshotBackup("snap", backupv1.BackupDeletionPolicyDelete)
+	backup.Status.State = backupv1.BackupStateSucceeded
 	return backup
 }
 
@@ -338,7 +338,7 @@ func TestSeedFromVolumeSnapshot(t *testing.T) {
 func TestSeedFromVolumeSnapshotHolds(t *testing.T) {
 	t.Parallel()
 	failed := succeededSnapshotBackup()
-	failed.Status.State = backupv1alpha1.BackupStateFailed
+	failed.Status.State = backupv1.BackupStateFailed
 	foreign := boundDataPVC()
 	foreign.Name = "data-copy-server-0"
 	tests := []struct {
@@ -376,14 +376,14 @@ func TestSyncRestoreFromVolumeSnapshot(t *testing.T) {
 	prepared := boundDataPVC()
 	prepared.Name = "data-copy-server-0"
 	prepared.Annotations = map[string]string{seedBackupAnnotation: "snap", seedPreparedAnnotation: "true"}
-	seed := &backupv1alpha1.Restore{
+	seed := &backupv1.Restore{
 		ObjectMeta: metav1.ObjectMeta{Name: "copy" + controller.DataSourceRestoreNameSuffix, Namespace: "db"},
-		Spec: backupv1alpha1.RestoreSpec{
-			InstanceRef: commonv1alpha1.ObjectRef{Name: "copy"},
+		Spec: backupv1.RestoreSpec{
+			InstanceRef: commonv1.ObjectRef{Name: "copy"},
 			DataSource:  *in.Spec.DataSource,
 		},
 	}
-	seed.OwnerReferences = []metav1.OwnerReference{*metav1.NewControllerRef(in, corev1alpha1.GroupVersion.WithKind("Instance"))}
+	seed.OwnerReferences = []metav1.OwnerReference{*metav1.NewControllerRef(in, oecorev1.GroupVersion.WithKind("Instance"))}
 	inPlace := seed.DeepCopy()
 	inPlace.Name = "rollback"
 	inPlace.OwnerReferences = nil
@@ -393,15 +393,15 @@ func TestSyncRestoreFromVolumeSnapshot(t *testing.T) {
 
 	status, err := (&Provider{}).SyncRestore(c, seed)
 	require.NoError(t, err)
-	assert.Equal(t, backupv1alpha1.RestoreStateRunning, status.State, "a volume still being prepared is not a failure: %s", status.Message)
+	assert.Equal(t, backupv1.RestoreStateRunning, status.State, "a volume still being prepared is not a failure: %s", status.Message)
 
 	c, _ = snapshotContext(t, in, succeededSnapshotBackup(), prepared, seed, inPlace)
 	status, err = (&Provider{}).SyncRestore(c, seed)
 	require.NoError(t, err)
-	assert.Equal(t, backupv1alpha1.RestoreStateSucceeded, status.State, status.Message)
+	assert.Equal(t, backupv1.RestoreStateSucceeded, status.State, status.Message)
 
 	status, err = (&Provider{}).SyncRestore(c, inPlace)
 	require.NoError(t, err)
-	assert.Equal(t, backupv1alpha1.RestoreStateFailed, status.State)
+	assert.Equal(t, backupv1.RestoreStateFailed, status.State)
 	assert.Contains(t, status.Message, "spec.dataSource")
 }

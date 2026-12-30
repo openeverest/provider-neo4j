@@ -6,8 +6,9 @@ spec:
   description: |
     An Enterprise standalone backs up to S3-compatible storage. Restoring the
     Backup in place drops what was written after it, and a new Instance seeded
-    from the same Backup starts with the backed-up data. A BackupImport finds
-    the artifact in the storage, and a third Instance is seeded from it by URL.
+    from the same Backup starts with the backed-up data. Once the source
+    Instance and its Backup are gone, with the data kept, a BackupImport finds
+    the artifact in the storage, and a third Instance is seeded from it.
   catch:
     - script:
         content: kubectl -n $NAMESPACE get instance,neo4j,backup,neo4jbackup,restore,neo4jrestore,backupimport,backupstorage,pods,jobs -o yaml
@@ -87,6 +88,19 @@ spec:
               count=$(../cypher.sh seeded "MATCH (n:E2E) RETURN count(n) AS c" | tail -n 1)
               test "$count" = 1
 
+    # The import skips the data of an Instance that still exists, or that
+    # still has a Backup, because the namespace already tracks it
+    # (openeverest/openeverest#4006). Drop both and keep the data, as after
+    # losing the source cluster.
+    - name: forget-source
+      try:
+        - script:
+            timeout: 6m
+            content: |
+              set -eu
+              kubectl -n $NAMESPACE patch backup first --type merge -p '{"spec":{"deletionPolicy":"Retain"}}'
+              kubectl -n $NAMESPACE delete instance source --timeout=170s
+              kubectl -n $NAMESPACE delete backup first --ignore-not-found --timeout=170s
     - name: import-backups
       try:
         - apply:

@@ -1,4 +1,4 @@
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: source
@@ -14,5 +14,5 @@ spec:
           enabled: true
           cron: "*/2 * * * *"
           retention:
-            type: count
+            type: Count
             count: 1

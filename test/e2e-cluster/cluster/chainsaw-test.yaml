@@ -57,7 +57,7 @@ spec:
               (contains($stderr, 'cannot grow to more primaries')): true
         - delete:
             ref:
-              apiVersion: core.openeverest.io/v1alpha1
+              apiVersion: core.openeverest.io/v1
               kind: Instance
               name: solo
 

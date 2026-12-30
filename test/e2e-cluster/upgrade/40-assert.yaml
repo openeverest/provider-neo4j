@@ -1,6 +1,6 @@
 # Approved, the provider applies its configuration and the operator rolls the
 # pod onto it.
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: graph

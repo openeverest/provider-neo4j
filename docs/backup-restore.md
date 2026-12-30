@@ -25,7 +25,7 @@ schedules:
   - name: weekly
     enabled: true
     cron: "0 2 * * 0"                      # full backup on Sunday
-    retention: {type: count, count: 4}     # keeps four chains
+    retention: {type: Count, count: 4}     # keeps four chains
     parameters:
       incrementalSchedule: "0 2 * * 1-6"   # incrementals on the other days
       aggregate: true
@@ -133,13 +133,13 @@ spec:
           enabled: true
           cron: "0 * * * *"
           retention:
-            type: count      # keep the 24 newest successful snapshots
+            type: Count      # keep the 24 newest successful snapshots
             count: 24
         - name: weekly
           enabled: true
           cron: "CRON_TZ=Europe/Berlin 0 3 * * 0"
           retention:
-            type: time       # keep four weeks: Nd, Nw (7 days) or Nm (30 days)
+            type: Time       # keep four weeks: Nd, Nw (7 days) or Nm (30 days)
             duration: 4w
 ```
 

@@ -5,7 +5,7 @@
 Community Standalone:
 
 ```yaml
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: graph
@@ -29,7 +29,7 @@ spec:
 Enterprise Cluster:
 
 ```yaml
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: graph-cluster
@@ -98,21 +98,20 @@ created by provider 0.1.0 gets it with the `upgrade-to-<release>` maintenance ac
 
 ## External access
 
-`spec.components.engine.service.serviceType` exposes Bolt, HTTP and HTTPS through a
+`spec.components.engine.service.type` exposes Bolt, HTTP and HTTPS through a
 `ClusterIP` (default), `NodePort` or `LoadBalancer` Service:
 
 ```yaml
 components:
   engine:
     service:
-      serviceType: LoadBalancer
-      loadBalancerService:
-        sourceRanges: ["203.0.113.0/24"]
+      type: LoadBalancer
+      loadBalancerSourceRanges: ["203.0.113.0/24"]
 ```
 
-A LoadBalancer without `sourceRanges` is open to `0.0.0.0/0`: the Neo4j operator requires
-source ranges, and OpenEverest treats unset ranges as unrestricted. Set them for anything
-reachable from the internet; the UI does not offer the field yet.
+A LoadBalancer without `loadBalancerSourceRanges` is open to `0.0.0.0/0`: the Neo4j operator
+requires source ranges, and OpenEverest treats unset ranges as unrestricted. Set them for
+anything reachable from the internet; the UI does not offer the field yet.
 
 ## Configuration
 
@@ -222,7 +221,7 @@ spec:
   ca:
     secretName: company-ca
 ---
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: graph
@@ -242,7 +241,7 @@ spec:
     engine:
       replicas: 1
       service:
-        serviceType: LoadBalancer
+        type: LoadBalancer
       storage:
         size: 10Gi
 ```

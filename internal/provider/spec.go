@@ -10,8 +10,8 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/util/intstr"
 
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-neo4j/definition"
 	"github.com/openeverest/provider-neo4j/definition/components"
@@ -173,7 +173,7 @@ func buildNeo4j(c *controller.Context) (*neo4jv1.Neo4j, error) {
 	}, nil
 }
 
-func applyStandaloneParameters(c *controller.Context, spec *neo4jv1.Neo4jSpec, component corev1alpha1.ComponentSpec) {
+func applyStandaloneParameters(c *controller.Context, spec *neo4jv1.Neo4jSpec, component oecorev1.ComponentSpec) {
 	if spec.Topology.Mode != neo4jv1.TopologyModeStandalone {
 		applyGlobalConfig(c, spec, component)
 		return
@@ -184,7 +184,7 @@ func applyStandaloneParameters(c *controller.Context, spec *neo4jv1.Neo4jSpec, c
 	applyGlobalConfig(c, spec, component)
 }
 
-func applyGlobalConfig(c *controller.Context, spec *neo4jv1.Neo4jSpec, component corev1alpha1.ComponentSpec) {
+func applyGlobalConfig(c *controller.Context, spec *neo4jv1.Neo4jSpec, component oecorev1.ComponentSpec) {
 	params := components.Neo4jParameters{}
 	_ = c.TryDecodeComponentParameters(component, &params)
 	spec.Config = &neo4jv1.ConfigSpec{
@@ -193,7 +193,7 @@ func applyGlobalConfig(c *controller.Context, spec *neo4jv1.Neo4jSpec, component
 	}
 }
 
-func applyPoolParameters(c *controller.Context, plugins *[]string, resources **corev1.ResourceRequirements, component corev1alpha1.ComponentSpec) {
+func applyPoolParameters(c *controller.Context, plugins *[]string, resources **corev1.ResourceRequirements, component oecorev1.ComponentSpec) {
 	params := components.Neo4jParameters{}
 	_ = c.TryDecodeComponentParameters(component, &params)
 	*plugins = params.Plugins
@@ -218,7 +218,7 @@ func buildSecondaryPools(c *controller.Context) *neo4jv1.SecondariesSpec {
 	return out
 }
 
-func buildStorage(storage *corev1alpha1.Storage) (*neo4jv1.StorageSpec, error) {
+func buildStorage(storage *oecorev1.Storage) (*neo4jv1.StorageSpec, error) {
 	size := "10Gi"
 	class := ""
 	if storage != nil {
@@ -248,16 +248,16 @@ func buildStorage(storage *corev1alpha1.Storage) (*neo4jv1.StorageSpec, error) {
 // unset ranges as "no limitations".
 var openSourceRanges = []string{"0.0.0.0/0"}
 
-func buildConnectivity(engine corev1alpha1.ComponentSpec) *neo4jv1.ConnectivitySpec {
+func buildConnectivity(engine oecorev1.ComponentSpec) *neo4jv1.ConnectivitySpec {
 	service := &neo4jv1.ConnectivityServiceSpec{
 		Type:   neo4jv1.ServiceType(corev1.ServiceTypeClusterIP),
 		Expose: []string{"bolt", "http", "https"},
 	}
 	if engine.Service != nil {
-		service.Type = neo4jv1.ServiceType(engine.Service.ServiceType)
+		service.Type = neo4jv1.ServiceType(engine.Service.Type)
 		service.Annotations = engine.Service.Annotations
-		if engine.Service.ServiceType == corev1.ServiceTypeLoadBalancer {
-			service.LoadBalancerSourceRanges = loadBalancerSourceRanges(engine.Service.LoadBalancerService)
+		if engine.Service.Type == corev1.ServiceTypeLoadBalancer {
+			service.LoadBalancerSourceRanges = loadBalancerSourceRanges(engine.Service.LoadBalancerSourceRanges)
 		}
 	}
 	return &neo4jv1.ConnectivitySpec{
@@ -268,11 +268,11 @@ func buildConnectivity(engine corev1alpha1.ComponentSpec) *neo4jv1.ConnectivityS
 	}
 }
 
-func loadBalancerSourceRanges(lb *corev1alpha1.LoadBalancerService) []string {
-	if lb == nil || len(lb.SourceRanges) == 0 {
+func loadBalancerSourceRanges(ranges oecorev1.SourceRanges) []string {
+	if len(ranges) == 0 {
 		return openSourceRanges
 	}
-	return lb.SourceRanges.NormalizedSourceRanges()
+	return ranges.NormalizedSourceRanges()
 }
 
 const antiAffinitySoft neo4jv1.PodAntiAffinityPreset = "soft"
@@ -319,7 +319,7 @@ func liveNeo4j(c *controller.Context) (*neo4jv1.Neo4j, error) {
 	return live, nil
 }
 
-func buildScheduling(engine corev1alpha1.ComponentSpec) *neo4jv1.SchedulingSpec {
+func buildScheduling(engine oecorev1.ComponentSpec) *neo4jv1.SchedulingSpec {
 	p := engine.SchedulingPolicy
 	if p == nil {
 		return nil
@@ -335,7 +335,7 @@ func buildScheduling(engine corev1alpha1.ComponentSpec) *neo4jv1.SchedulingSpec 
 	return out
 }
 
-func neo4jVersion(component corev1alpha1.ComponentSpec) (string, *neo4jv1.ImageSpec, error) {
+func neo4jVersion(component oecorev1.ComponentSpec) (string, *neo4jv1.ImageSpec, error) {
 	if component.Image == "" {
 		return component.Version, nil, nil
 	}
@@ -358,7 +358,7 @@ func splitImage(image string) (repository, tag string, err error) {
 	return image[:i], image[i+1:], nil
 }
 
-func replicaCount(component corev1alpha1.ComponentSpec, fallback int32) int32 {
+func replicaCount(component oecorev1.ComponentSpec, fallback int32) int32 {
 	if component.Replicas != nil {
 		return *component.Replicas
 	}

@@ -13,7 +13,7 @@ spec:
       metrics: 2004
 ---
 # The CRD keeps the policy rather than pruning it.
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: neo4j-metrics-policy

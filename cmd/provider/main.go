@@ -16,8 +16,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	neo4jv1 "github.com/neo4j/neo4j-kubernetes-operator/src/api/v1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/preflight"
-	"github.com/openeverest/openeverest/v2/provider-runtime/reconciler"
+	"github.com/openeverest/openeverest/provider-runtime/v2/preflight"
+	"github.com/openeverest/openeverest/provider-runtime/v2/reconciler"
 
 	"github.com/openeverest/provider-neo4j/internal/operatorcrds"
 	"github.com/openeverest/provider-neo4j/internal/provider"

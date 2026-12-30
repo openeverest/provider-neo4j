@@ -60,7 +60,7 @@ privileges are lost. Plan for it.
    the latest:
 
    ```yaml
-   apiVersion: backup.openeverest.io/v1alpha1
+   apiVersion: backup.openeverest.io/v1
    kind: BackupImport
    metadata:
      name: recover

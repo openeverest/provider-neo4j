@@ -70,7 +70,7 @@ All settings live in `dev/.env` (see `dev/.env.example`). Common options:
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `INSTALL_OPENEVEREST` | `true` | Install the released OpenEverest core. |
-| `OPENEVEREST_VERSION` | `2.0.0-alpha.2` | Core chart version to install. |
+| `OPENEVEREST_VERSION` | `2.0.0-rc.1` | Core chart version to install. |
 | `PROVIDER_NAMESPACE` | `provider-system` | Namespace for the provider + operator. The operator ignores Instances created here. |
 | `INSTANCE_NAMESPACE` | `default` | Namespace for test Instances; the `BackupStorage` is created here. |
 | `ENABLE_SEAWEEDFS` | `false` | Deploy SeaweedFS + a `BackupStorage` CR for backups. |
@@ -88,7 +88,7 @@ All settings live in `dev/.env` (see `dev/.env.example`). Common options:
 > `2.0.0-alpha.2.next`, and no released core serves this provider: the chart
 > refuses to install on one, and the provider would stay unready there. Run the
 > core from that commit instead (the pseudo-version of
-> `github.com/openeverest/openeverest/v2` in `go.mod` ends with it), as described
+> `github.com/openeverest/openeverest/api/v2` in `go.mod` ends with it), as described
 > below.
 
 ## Developing the core and the provider together

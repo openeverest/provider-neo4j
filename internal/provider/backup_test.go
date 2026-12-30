@@ -14,10 +14,10 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/v2/api/backup/v1alpha1"
-	commonv1alpha1 "github.com/openeverest/openeverest/v2/api/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-neo4j/internal/common"
 )
@@ -27,20 +27,20 @@ import (
 func TestSyncRestoreIgnoresRestoreMetadata(t *testing.T) {
 	t.Parallel()
 	scheme := runtime.NewScheme()
-	require.NoError(t, corev1alpha1.AddToScheme(scheme))
-	require.NoError(t, backupv1alpha1.AddToScheme(scheme))
+	require.NoError(t, oecorev1.AddToScheme(scheme))
+	require.NoError(t, backupv1.AddToScheme(scheme))
 	require.NoError(t, neo4jv1.AddToScheme(scheme))
-	instance := &corev1alpha1.Instance{ObjectMeta: metav1.ObjectMeta{Name: "graph", Namespace: "default"}}
-	backup := &backupv1alpha1.Backup{
+	instance := &oecorev1.Instance{ObjectMeta: metav1.ObjectMeta{Name: "graph", Namespace: "default"}}
+	backup := &backupv1.Backup{
 		ObjectMeta: metav1.ObjectMeta{Name: "nightly", Namespace: "default"},
-		Status:     backupv1alpha1.BackupStatus{State: backupv1alpha1.BackupStateSucceeded},
+		Status:     backupv1.BackupStatus{State: backupv1.BackupStateSucceeded},
 	}
-	restore := &backupv1alpha1.Restore{
+	restore := &backupv1.Restore{
 		ObjectMeta: metav1.ObjectMeta{Name: "rollback", Namespace: "default", UID: "restore-uid"},
-		Spec: backupv1alpha1.RestoreSpec{
-			InstanceRef: commonv1alpha1.ObjectRef{Name: "graph"},
-			DataSource: backupv1alpha1.DataSource{
-				Backup: &backupv1alpha1.DataSourceBackup{BackupRef: commonv1alpha1.ObjectRef{Name: "nightly"}},
+		Spec: backupv1.RestoreSpec{
+			InstanceRef: commonv1.ObjectRef{Name: "graph"},
+			DataSource: backupv1.DataSource{
+				Backup: &backupv1.DataSourceBackup{BackupRef: commonv1.ObjectRef{Name: "nightly"}},
 			},
 		},
 	}
@@ -51,7 +51,7 @@ func TestSyncRestoreIgnoresRestoreMetadata(t *testing.T) {
 
 	status, err := (&Provider{}).SyncRestore(c, restore)
 	require.NoError(t, err)
-	assert.Equal(t, backupv1alpha1.RestoreStatePending, status.State)
+	assert.Equal(t, backupv1.RestoreStatePending, status.State)
 	assert.Equal(t, restoreMetadataIgnored, status.Message)
 
 	got := &neo4jv1.Neo4jRestore{}
@@ -67,21 +67,21 @@ func TestSyncRestoreIgnoresRestoreMetadata(t *testing.T) {
 func TestSyncRestoreOverwritesByDefault(t *testing.T) {
 	t.Parallel()
 	scheme := runtime.NewScheme()
-	require.NoError(t, corev1alpha1.AddToScheme(scheme))
-	require.NoError(t, backupv1alpha1.AddToScheme(scheme))
+	require.NoError(t, oecorev1.AddToScheme(scheme))
+	require.NoError(t, backupv1.AddToScheme(scheme))
 	require.NoError(t, neo4jv1.AddToScheme(scheme))
-	instance := &corev1alpha1.Instance{ObjectMeta: metav1.ObjectMeta{Name: "graph", Namespace: "default", UID: "graph-uid"}}
-	backup := &backupv1alpha1.Backup{
+	instance := &oecorev1.Instance{ObjectMeta: metav1.ObjectMeta{Name: "graph", Namespace: "default", UID: "graph-uid"}}
+	backup := &backupv1.Backup{
 		ObjectMeta: metav1.ObjectMeta{Name: "nightly", Namespace: "default"},
-		Status:     backupv1alpha1.BackupStatus{State: backupv1alpha1.BackupStateSucceeded},
+		Status:     backupv1.BackupStatus{State: backupv1.BackupStateSucceeded},
 	}
-	newRestore := func(name string, owned bool) *backupv1alpha1.Restore {
-		restore := &backupv1alpha1.Restore{
+	newRestore := func(name string, owned bool) *backupv1.Restore {
+		restore := &backupv1.Restore{
 			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "default", UID: types.UID(name)},
-			Spec: backupv1alpha1.RestoreSpec{
-				InstanceRef: commonv1alpha1.ObjectRef{Name: "graph"},
-				DataSource: backupv1alpha1.DataSource{
-					Backup: &backupv1alpha1.DataSourceBackup{BackupRef: commonv1alpha1.ObjectRef{Name: "nightly"}},
+			Spec: backupv1.RestoreSpec{
+				InstanceRef: commonv1.ObjectRef{Name: "graph"},
+				DataSource: backupv1.DataSource{
+					Backup: &backupv1.DataSourceBackup{BackupRef: commonv1.ObjectRef{Name: "nightly"}},
 				},
 			},
 		}
@@ -102,7 +102,7 @@ func TestSyncRestoreOverwritesByDefault(t *testing.T) {
 	c := controller.NewContext(context.Background(), cl, instance, common.ProviderName)
 
 	for _, tc := range []struct {
-		restore      *backupv1alpha1.Restore
+		restore      *backupv1.Restore
 		overwrite    bool
 		forceOffline bool
 	}{{seed, true, true}, {manual, true, false}, {keep, false, false}} {
@@ -121,30 +121,30 @@ func TestSyncRestoreOverwritesByDefault(t *testing.T) {
 func TestSyncBackupDropsAPrunedScheduledBackup(t *testing.T) {
 	t.Parallel()
 	scheme := runtime.NewScheme()
-	require.NoError(t, corev1alpha1.AddToScheme(scheme))
-	require.NoError(t, backupv1alpha1.AddToScheme(scheme))
+	require.NoError(t, oecorev1.AddToScheme(scheme))
+	require.NoError(t, backupv1.AddToScheme(scheme))
 	require.NoError(t, neo4jv1.AddToScheme(scheme))
-	instance := &corev1alpha1.Instance{ObjectMeta: metav1.ObjectMeta{Name: "graph", Namespace: "default"}}
-	backup := &backupv1alpha1.Backup{
+	instance := &oecorev1.Instance{ObjectMeta: metav1.ObjectMeta{Name: "graph", Namespace: "default"}}
+	backup := &backupv1.Backup{
 		ObjectMeta: metav1.ObjectMeta{Name: "graph-nightly-20261121-0200-f", Namespace: "default"},
-		Spec: backupv1alpha1.BackupSpec{
-			Origin: backupv1alpha1.BackupOrigin{
-				Type: backupv1alpha1.BackupOriginTypeInstance, InstanceRef: &commonv1alpha1.ObjectRef{Name: "graph"},
+		Spec: backupv1.BackupSpec{
+			Origin: backupv1.BackupOrigin{
+				Type: backupv1.BackupOriginTypeInstance, InstanceRef: &commonv1.ObjectRef{Name: "graph"},
 			},
-			StorageRef:   commonv1alpha1.ObjectRef{Name: "s3"},
+			StorageRef:   commonv1.ObjectRef{Name: "s3"},
 			ScheduleName: "nightly",
 		},
-		Status: backupv1alpha1.BackupStatus{State: backupv1alpha1.BackupStateSucceeded},
+		Status: backupv1.BackupStatus{State: backupv1.BackupStateSucceeded},
 	}
 	cl := fake.NewClientBuilder().WithScheme(scheme).WithObjects(instance, backup).WithStatusSubresource(backup).Build()
 	c := controller.NewContext(context.Background(), cl, instance, common.ProviderName)
 
 	status, err := (&Provider{}).SyncBackup(c, backup)
 	require.NoError(t, err)
-	assert.Equal(t, backupv1alpha1.BackupStateSucceeded, status.State)
+	assert.Equal(t, backupv1.BackupStateSucceeded, status.State)
 
 	key := types.NamespacedName{Namespace: "default", Name: backup.Name}
-	assert.True(t, apierrors.IsNotFound(cl.Get(context.Background(), key, &backupv1alpha1.Backup{})), "the Backup is deleted")
+	assert.True(t, apierrors.IsNotFound(cl.Get(context.Background(), key, &backupv1.Backup{})), "the Backup is deleted")
 	assert.True(t, apierrors.IsNotFound(cl.Get(context.Background(), key, &neo4jv1.Neo4jBackup{})), "and no backup is taken")
 }
 
@@ -152,9 +152,9 @@ func TestBackupScheduleSpec(t *testing.T) {
 	t.Parallel()
 	destination := neo4jv1.BackupDestination{Type: neo4jv1.BackupDestinationS3, URL: "s3://bucket/graph"}
 	count := int32(4)
-	schedule := corev1alpha1.InstanceBackupSchedule{
+	schedule := oecorev1.InstanceBackupSchedule{
 		Name: "weekly", Enabled: true, Cron: "0 2 * * 0",
-		Retention: &corev1alpha1.BackupScheduleRetention{Type: corev1alpha1.BackupScheduleRetentionTypeCount, Count: &count},
+		Retention: &oecorev1.BackupScheduleRetention{Type: oecorev1.BackupScheduleRetentionTypeCount, Count: &count},
 	}
 
 	// Without parameters a schedule renders what it rendered before they
@@ -197,15 +197,15 @@ func TestValidateRejectsBrokenIncrementalSchedule(t *testing.T) {
 	one := int32(1)
 	engine := validEngine()
 	engine.Replicas = &one
-	instance := &corev1alpha1.Instance{
-		Spec: corev1alpha1.InstanceSpec{
-			Topology:   &corev1alpha1.TopologySpec{Type: common.TopologyStandalone},
+	instance := &oecorev1.Instance{
+		Spec: oecorev1.InstanceSpec{
+			Topology:   &oecorev1.TopologySpec{Type: common.TopologyStandalone},
 			Parameters: rawExtension(t, map[string]any{"edition": "enterprise", "licenseAcceptance": "eval"}),
-			Components: map[string]corev1alpha1.ComponentSpec{common.ComponentEngine: engine},
-			Backup: &corev1alpha1.InstanceBackupSpec{
+			Components: map[string]oecorev1.ComponentSpec{common.ComponentEngine: engine},
+			Backup: &oecorev1.InstanceBackupSpec{
 				Enabled: true,
-				Storages: []corev1alpha1.InstanceBackupStorage{{
-					Schedules: []corev1alpha1.InstanceBackupSchedule{
+				Storages: []oecorev1.InstanceBackupStorage{{
+					Schedules: []oecorev1.InstanceBackupSchedule{
 						{Name: "ok", Cron: "0 2 * * 0", Parameters: rawExtension(t, map[string]any{"incrementalSchedule": "0 2 * * 1-6"})},
 						{Name: "broken", Cron: "0 3 * * 0", Parameters: rawExtension(t, map[string]any{"incrementalSchedule": "hourly"})},
 					},
@@ -223,23 +223,23 @@ func TestBackupRetention(t *testing.T) {
 	count := int32(5)
 	tests := []struct {
 		name  string
-		input *corev1alpha1.BackupScheduleRetention
+		input *oecorev1.BackupScheduleRetention
 		last  *int32
 		days  *int32
 	}{
 		{
 			name:  "count",
-			input: &corev1alpha1.BackupScheduleRetention{Type: corev1alpha1.BackupScheduleRetentionTypeCount, Count: &count},
+			input: &oecorev1.BackupScheduleRetention{Type: oecorev1.BackupScheduleRetentionTypeCount, Count: &count},
 			last:  &count,
 		},
 		{
 			name:  "days",
-			input: &corev1alpha1.BackupScheduleRetention{Type: corev1alpha1.BackupScheduleRetentionTypeTime, Duration: "30d"},
+			input: &oecorev1.BackupScheduleRetention{Type: oecorev1.BackupScheduleRetentionTypeTime, Duration: "30d"},
 			days:  int32Pointer(30),
 		},
 		{
 			name:  "weeks",
-			input: &corev1alpha1.BackupScheduleRetention{Type: corev1alpha1.BackupScheduleRetentionTypeTime, Duration: "4w"},
+			input: &oecorev1.BackupScheduleRetention{Type: oecorev1.BackupScheduleRetentionTypeTime, Duration: "4w"},
 			days:  int32Pointer(28),
 		},
 	}
@@ -255,8 +255,8 @@ func TestBackupRetention(t *testing.T) {
 
 func TestBackupRetentionRejectsEmptyDuration(t *testing.T) {
 	t.Parallel()
-	_, err := backupRetention(&corev1alpha1.BackupScheduleRetention{
-		Type: corev1alpha1.BackupScheduleRetentionTypeTime,
+	_, err := backupRetention(&oecorev1.BackupScheduleRetention{
+		Type: oecorev1.BackupScheduleRetentionTypeTime,
 	})
 	require.Error(t, err)
 }

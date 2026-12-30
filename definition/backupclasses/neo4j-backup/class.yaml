@@ -4,7 +4,7 @@ description: |
   Kubernetes Operator, which require Enterprise edition and explicit license
   acceptance; and CSI volume snapshots of a standalone server's data volume,
   on Community and Enterprise, restored into a new Instance.
-supportsImport: true
+backupImport: Supported
 # A volume snapshot backup is a VolumeSnapshot of the standalone server's data
 # volume. An Instance may choose the VolumeSnapshotClass; unset uses the CSI
 # driver's default.
@@ -23,7 +23,7 @@ backupStorageClasses:
       insecureSkipVerify: None
 
 providerManaged:
-  supportsPITR: false
+  pitr: None
   limits:
     maxStorages: 1
 

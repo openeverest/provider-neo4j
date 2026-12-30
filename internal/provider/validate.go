@@ -13,10 +13,10 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/util/validation/field"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/v2/api/backup/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/contract/definitions"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
+	"github.com/openeverest/openeverest/api/v2/contract/definitions"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-neo4j/definition"
 	neobackup "github.com/openeverest/provider-neo4j/definition/backupclasses/neo4j-backup"
@@ -65,7 +65,7 @@ func decodeRaw(raw *runtime.RawExtension, target any) error {
 	return json.Unmarshal(raw.Raw, target)
 }
 
-func validateEdition(in *corev1alpha1.Instance, edition definition.Edition, params definition.Parameters) field.ErrorList {
+func validateEdition(in *oecorev1.Instance, edition definition.Edition, params definition.Parameters) field.ErrorList {
 	path := field.NewPath("spec", "parameters")
 	var errs field.ErrorList
 	switch edition {
@@ -99,14 +99,14 @@ func validateEdition(in *corev1alpha1.Instance, edition definition.Edition, para
 				"Community takes only volume snapshot backups"))
 		}
 	}
-	if edition == definition.EditionCommunity && in.GetMetricsSourcePolicy() == corev1alpha1.MonitoringSourcePolicyAlways {
+	if edition == definition.EditionCommunity && in.GetMetricsSourcePolicy() == oecorev1.MonitoringSourcePolicyAlways {
 		errs = append(errs, field.Forbidden(field.NewPath("spec", "monitoring", "sources", "metrics", "policy"),
 			"Prometheus metrics are an Enterprise feature"))
 	}
 	return errs
 }
 
-func validateComponents(in *corev1alpha1.Instance, edition definition.Edition) field.ErrorList {
+func validateComponents(in *oecorev1.Instance, edition definition.Edition) field.ErrorList {
 	base := field.NewPath("spec", "components")
 	engine := in.Spec.Components[common.ComponentEngine]
 	path := base.Key(common.ComponentEngine)
@@ -119,18 +119,16 @@ func validateComponents(in *corev1alpha1.Instance, edition definition.Edition) f
 	}
 	errs = append(errs, validateResources(path, engine.Resources)...)
 	if engine.Service != nil {
-		switch engine.Service.ServiceType {
+		switch engine.Service.Type {
 		case corev1.ServiceTypeClusterIP, corev1.ServiceTypeNodePort, corev1.ServiceTypeLoadBalancer:
 		default:
-			errs = append(errs, field.NotSupported(path.Child("service", "serviceType"), engine.Service.ServiceType,
+			errs = append(errs, field.NotSupported(path.Child("service", "type"), engine.Service.Type,
 				[]corev1.ServiceType{corev1.ServiceTypeClusterIP, corev1.ServiceTypeNodePort, corev1.ServiceTypeLoadBalancer}))
 		}
-		if lb := engine.Service.LoadBalancerService; lb != nil {
-			for i, r := range lb.SourceRanges {
-				if _, _, err := net.ParseCIDR(r); err != nil && net.ParseIP(r) == nil {
-					errs = append(errs, field.Invalid(path.Child("service", "loadBalancerService", "sourceRanges").Index(i), r,
-						"must be an IP address or a CIDR"))
-				}
+		for i, r := range engine.Service.LoadBalancerSourceRanges {
+			if _, _, err := net.ParseCIDR(r); err != nil && net.ParseIP(r) == nil {
+				errs = append(errs, field.Invalid(path.Child("service", "loadBalancerSourceRanges").Index(i), r,
+					"must be an IP address or a CIDR"))
 			}
 		}
 	}
@@ -165,7 +163,7 @@ func validateComponents(in *corev1alpha1.Instance, edition definition.Edition) f
 
 func licensedPrimaryPlugin(plugin string) bool { return plugin == "gds" || plugin == "bloom" }
 
-func decodeComponentParams(component corev1alpha1.ComponentSpec) components.Neo4jParameters {
+func decodeComponentParams(component oecorev1.ComponentSpec) components.Neo4jParameters {
 	var out components.Neo4jParameters
 	_ = decodeRaw(component.Parameters, &out)
 	return out
@@ -204,7 +202,7 @@ func validateLimits(path *field.Path, limits *corev1.ResourceList) field.ErrorLi
 // validateBackupSchedules checks what the BackupClass schema cannot: the
 // operator's admission webhook is off, so it would accept a cron it can
 // never run.
-func validateBackupSchedules(in *corev1alpha1.Instance) field.ErrorList {
+func validateBackupSchedules(in *oecorev1.Instance) field.ErrorList {
 	if in.Spec.Backup == nil {
 		return nil
 	}
@@ -226,7 +224,7 @@ func validateBackupSchedules(in *corev1alpha1.Instance) field.ErrorList {
 
 // validateVolumeSnapshot keeps volume snapshot backups to what one snapshot
 // of one data volume can hold consistently: a standalone server.
-func validateVolumeSnapshot(in *corev1alpha1.Instance) field.ErrorList {
+func validateVolumeSnapshot(in *oecorev1.Instance) field.ErrorList {
 	if in.Spec.Backup == nil || in.Spec.Backup.VolumeSnapshot == nil {
 		return nil
 	}
@@ -248,19 +246,19 @@ func validateVolumeSnapshot(in *corev1alpha1.Instance) field.ErrorList {
 	return errs
 }
 
-func validateDataSource(in *corev1alpha1.Instance) field.ErrorList {
+func validateDataSource(in *oecorev1.Instance) field.ErrorList {
 	if in.Spec.DataSource == nil {
 		return nil
 	}
 
-	if in.Spec.DataSource.Type == backupv1alpha1.DataSourceTypePointInTime {
+	if in.Spec.DataSource.Type == backupv1.DataSourceTypePointInTime {
 		return field.ErrorList{field.NotSupported(field.NewPath("spec", "dataSource", "type"),
-			in.Spec.DataSource.Type, []backupv1alpha1.DataSourceType{backupv1alpha1.DataSourceTypeBackup})}
+			in.Spec.DataSource.Type, []backupv1.DataSourceType{backupv1.DataSourceTypeBackup})}
 	}
 	return nil
 }
 
-func validateTransitions(in, old *corev1alpha1.Instance, params definition.Parameters) field.ErrorList {
+func validateTransitions(in, old *oecorev1.Instance, params definition.Parameters) field.ErrorList {
 	if old == nil {
 		return nil
 	}
@@ -279,7 +277,7 @@ func validateTransitions(in, old *corev1alpha1.Instance, params definition.Param
 // validatePrimariesTransition rejects what the operator cannot do: grow the
 // system database from a single primary, or shrink a multi-primary one to a
 // single primary. Between three primaries and more, it scales either way.
-func validatePrimariesTransition(in, old *corev1alpha1.Instance) field.ErrorList {
+func validatePrimariesTransition(in, old *oecorev1.Instance) field.ErrorList {
 	if in.GetTopologyType() != common.TopologyCluster || old.GetTopologyType() != common.TopologyCluster {
 		return nil
 	}

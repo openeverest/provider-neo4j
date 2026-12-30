@@ -13,6 +13,7 @@ import (
 	neo4jv1 "github.com/neo4j/neo4j-kubernetes-operator/src/api/v1"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -20,13 +21,14 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/handler"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/v2/api/backup/v1alpha1"
-	commonv1alpha1 "github.com/openeverest/openeverest/v2/api/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	s3class "github.com/openeverest/openeverest/v2/backupstorageclasses/s3"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	s3class "github.com/openeverest/openeverest/backupstorageclasses/v2/s3"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	neobackup "github.com/openeverest/provider-neo4j/definition/backupclasses/neo4j-backup"
+	"github.com/openeverest/provider-neo4j/internal/openeverestcompat"
 )
 
 var (
@@ -118,7 +120,7 @@ func ensureStorageCredentials(c *controller.Context, storage controller.Resolved
 	if storage.Storage == nil {
 		return "", fmt.Errorf("BackupStorage %q is missing", storage.Name())
 	}
-	params, _, err := c.BackupStorageS3(storage.Storage)
+	params, _, err := openeverestcompat.BackupStorageS3(c, storage.Storage)
 	if err != nil {
 		return "", err
 	}
@@ -162,7 +164,7 @@ func backupDestination(c *controller.Context, storageName string) (neo4jv1.Backu
 	if err != nil {
 		return neo4jv1.BackupDestination{}, err
 	}
-	if _, _, err := c.BackupStorageS3(storage.Storage); err != nil {
+	if _, _, err := openeverestcompat.BackupStorageS3(c, storage.Storage); err != nil {
 		return neo4jv1.BackupDestination{}, err
 	}
 	return neo4jv1.BackupDestination{
@@ -224,7 +226,7 @@ func reconcileBackupSchedules(c *controller.Context, neo4j *neo4jv1.Neo4j) error
 // full backups, each starting a chain; the schedule's parameters add
 // incremental backups to the chain and compact it once it is closed.
 func backupScheduleSpec(
-	neo4jName string, schedule corev1alpha1.InstanceBackupSchedule, destination neo4jv1.BackupDestination,
+	neo4jName string, schedule oecorev1.InstanceBackupSchedule, destination neo4jv1.BackupDestination,
 ) (neo4jv1.Neo4jBackupScheduleSpec, error) {
 	retention, err := backupRetention(schedule.Retention)
 	if err != nil {
@@ -261,14 +263,14 @@ func backupScratch(params neobackup.Neo4jBackupParameters) *neo4jv1.BackupScratc
 	return &neo4jv1.BackupScratch{Size: params.ScratchSize}
 }
 
-func backupRetention(in *corev1alpha1.BackupScheduleRetention) (*neo4jv1.BackupRetention, error) {
+func backupRetention(in *oecorev1.BackupScheduleRetention) (*neo4jv1.BackupRetention, error) {
 	if in == nil {
 		return nil, nil
 	}
 	switch in.Type {
-	case corev1alpha1.BackupScheduleRetentionTypeCount:
+	case oecorev1.BackupScheduleRetentionTypeCount:
 		return &neo4jv1.BackupRetention{KeepLast: in.Count}, nil
-	case corev1alpha1.BackupScheduleRetentionTypeTime:
+	case oecorev1.BackupScheduleRetentionTypeTime:
 		value := strings.TrimSpace(in.Duration)
 		if len(value) < 2 {
 			return nil, fmt.Errorf("invalid backup retention duration %q", value)
@@ -293,7 +295,7 @@ func backupRetention(in *corev1alpha1.BackupScheduleRetention) (*neo4jv1.BackupR
 	}
 }
 
-func (p *Provider) SyncBackup(c *controller.Context, backup *backupv1alpha1.Backup) (controller.BackupExecutionStatus, error) {
+func (p *Provider) SyncBackup(c *controller.Context, backup *backupv1.Backup) (controller.BackupExecutionStatus, error) {
 	if backup.Spec.VolumeSnapshot != nil {
 		return syncVolumeSnapshotBackup(c, backup)
 	}
@@ -312,7 +314,7 @@ func (p *Provider) SyncBackup(c *controller.Context, backup *backupv1alpha1.Back
 		}
 		state := backup.Status.State
 		if state == "" {
-			state = backupv1alpha1.BackupStateFailed
+			state = backupv1.BackupStateFailed
 		}
 		return controller.BackupExecutionStatus{
 			State:             state,
@@ -330,7 +332,7 @@ func (p *Provider) SyncBackup(c *controller.Context, backup *backupv1alpha1.Back
 		destination, err := backupDestination(c, backup.Spec.StorageRef.Name)
 		if err != nil {
 			return controller.BackupExecutionStatus{
-				State: backupv1alpha1.BackupStatePending, Message: err.Error(),
+				State: backupv1.BackupStatePending, Message: err.Error(),
 			}, nil
 		}
 		desired := &neo4jv1.Neo4jBackup{
@@ -352,25 +354,24 @@ func (p *Provider) SyncBackup(c *controller.Context, backup *backupv1alpha1.Back
 	}
 
 	out := controller.BackupExecutionStatus{
-		OperatorBackupRef: &commonv1alpha1.TypedObjectRef{
+		OperatorBackupRef: &commonv1.TypedObjectRef{
 			Group: neo4jv1.GroupVersion.Group, Kind: "Neo4jBackup", Name: current.Name,
 		},
 	}
 	switch current.Status.Phase {
 	case neo4jv1.RunPhaseSucceeded:
-		out.State = backupv1alpha1.BackupStateSucceeded
+		out.State = backupv1.BackupStateSucceeded
 		out.CompletedAt = completionTime(current.Status.Artifacts)
 		if size := artifactSize(current.Status.Artifacts); size > 0 {
-			text := strconv.FormatInt(size, 10)
-			out.Size = &text
+			out.Size = resource.NewQuantity(size, resource.BinarySI)
 		}
 	case neo4jv1.RunPhaseFailed:
-		out.State = backupv1alpha1.BackupStateFailed
+		out.State = backupv1.BackupStateFailed
 		out.Message = current.Status.Message
 	case neo4jv1.RunPhaseRunning:
-		out.State = backupv1alpha1.BackupStateRunning
+		out.State = backupv1.BackupStateRunning
 	default:
-		out.State = backupv1alpha1.BackupStatePending
+		out.State = backupv1.BackupStatePending
 	}
 	return out, nil
 }
@@ -393,7 +394,7 @@ func artifactSize(artifacts []neo4jv1.BackupArtifact) int64 {
 	return size
 }
 
-func (p *Provider) SyncRestore(c *controller.Context, restore *backupv1alpha1.Restore) (controller.RestoreExecutionStatus, error) {
+func (p *Provider) SyncRestore(c *controller.Context, restore *backupv1.Restore) (controller.RestoreExecutionStatus, error) {
 	source, wait, err := sourceBackup(c, restore)
 	if err != nil || wait != nil {
 		if wait != nil {
@@ -410,13 +411,13 @@ func (p *Provider) SyncRestore(c *controller.Context, restore *backupv1alpha1.Re
 	if source.Status.OperatorBackupRef != nil && source.Status.OperatorBackupRef.Name != "" {
 		restoreSource.BackupRef = source.Status.OperatorBackupRef.Name
 	}
-	if source.Spec.Origin.Type == backupv1alpha1.BackupOriginTypeExternal {
+	if source.Spec.Origin.Type == backupv1.BackupOriginTypeExternal {
 		// An imported Backup has no Neo4jBackup: restore its artifact by URL.
 		var database string
 		restoreSource, database, err = externalRestoreSource(c, source)
 		if err != nil {
 			return controller.RestoreExecutionStatus{
-				State: backupv1alpha1.RestoreStateFailed, Message: err.Error(),
+				State: backupv1.RestoreStateFailed, Message: err.Error(),
 			}, nil
 		}
 		if len(params.Databases) == 0 {
@@ -424,7 +425,7 @@ func (p *Provider) SyncRestore(c *controller.Context, restore *backupv1alpha1.Re
 		}
 		if len(params.Databases) != 1 {
 			return controller.RestoreExecutionStatus{
-				State:   backupv1alpha1.RestoreStateFailed,
+				State:   backupv1.RestoreStateFailed,
 				Message: "an imported Backup holds one database: set at most one in parameters.databases",
 			}, nil
 		}
@@ -457,7 +458,7 @@ func (p *Provider) SyncRestore(c *controller.Context, restore *backupv1alpha1.Re
 		return controller.RestoreExecutionStatus{}, fmt.Errorf("create Neo4jRestore: %w", err)
 	}
 	out := controller.RestoreExecutionStatus{
-		OperatorRestoreRef: &commonv1alpha1.TypedObjectRef{
+		OperatorRestoreRef: &commonv1.TypedObjectRef{
 			Group: neo4jv1.GroupVersion.Group, Kind: "Neo4jRestore", Name: desired.Name,
 		},
 	}
@@ -466,60 +467,60 @@ func (p *Provider) SyncRestore(c *controller.Context, restore *backupv1alpha1.Re
 	}
 	switch desired.Status.Phase {
 	case neo4jv1.RunPhaseSucceeded:
-		out.State = backupv1alpha1.RestoreStateSucceeded
+		out.State = backupv1.RestoreStateSucceeded
 		now := metav1.Now()
 		out.CompletedAt = &now
 	case neo4jv1.RunPhaseFailed:
-		out.State = backupv1alpha1.RestoreStateFailed
+		out.State = backupv1.RestoreStateFailed
 		out.Message = desired.Status.Message
 	case neo4jv1.RunPhaseRunning:
-		out.State = backupv1alpha1.RestoreStateRunning
+		out.State = backupv1.RestoreStateRunning
 	default:
-		out.State = backupv1alpha1.RestoreStatePending
+		out.State = backupv1.RestoreStatePending
 	}
 	return out, nil
 }
 
 // isDataSourceRestore tells whether the runtime created the Restore to seed the
 // Instance from spec.dataSource.
-func isDataSourceRestore(c *controller.Context, restore *backupv1alpha1.Restore) bool {
+func isDataSourceRestore(c *controller.Context, restore *backupv1.Restore) bool {
 	return restore.Name == c.Name()+controller.DataSourceRestoreNameSuffix &&
 		metav1.IsControlledBy(restore, c.Instance())
 }
 
-func sourceBackup(c *controller.Context, restore *backupv1alpha1.Restore) (*backupv1alpha1.Backup, *controller.RestoreExecutionStatus, error) {
+func sourceBackup(c *controller.Context, restore *backupv1.Restore) (*backupv1.Backup, *controller.RestoreExecutionStatus, error) {
 	if restore.Spec.DataSource.Backup == nil || restore.Spec.DataSource.Backup.BackupRef.Name == "" {
 		msg := controller.RestoreExecutionStatus{
-			State: backupv1alpha1.RestoreStateFailed, Message: "restore requires a named source Backup",
+			State: backupv1.RestoreStateFailed, Message: "restore requires a named source Backup",
 		}
 		return nil, &msg, nil
 	}
-	backup := &backupv1alpha1.Backup{}
+	backup := &backupv1.Backup{}
 	if err := c.Get(backup, restore.Spec.DataSource.Backup.BackupRef.Name); err != nil {
 		if apierrors.IsNotFound(err) {
 			msg := controller.RestoreExecutionStatus{
-				State: backupv1alpha1.RestoreStatePending, Message: "waiting for source Backup",
+				State: backupv1.RestoreStatePending, Message: "waiting for source Backup",
 			}
 			return nil, &msg, nil
 		}
 		return nil, nil, fmt.Errorf("get source Backup: %w", err)
 	}
-	if backup.Status.State == backupv1alpha1.BackupStateFailed {
+	if backup.Status.State == backupv1.BackupStateFailed {
 		msg := controller.RestoreExecutionStatus{
-			State: backupv1alpha1.RestoreStateFailed, Message: "source Backup failed",
+			State: backupv1.RestoreStateFailed, Message: "source Backup failed",
 		}
 		return nil, &msg, nil
 	}
-	if backup.Status.State != backupv1alpha1.BackupStateSucceeded {
+	if backup.Status.State != backupv1.BackupStateSucceeded {
 		msg := controller.RestoreExecutionStatus{
-			State: backupv1alpha1.RestoreStatePending, Message: "waiting for source Backup to succeed",
+			State: backupv1.RestoreStatePending, Message: "waiting for source Backup to succeed",
 		}
 		return nil, &msg, nil
 	}
 	return backup, nil, nil
 }
 
-func (p *Provider) CleanupBackup(c *controller.Context, backup *backupv1alpha1.Backup) (bool, error) {
+func (p *Provider) CleanupBackup(c *controller.Context, backup *backupv1.Backup) (bool, error) {
 	if backup.Spec.VolumeSnapshot != nil {
 		return cleanupVolumeSnapshotBackup(c, backup)
 	}
@@ -531,7 +532,7 @@ func (p *Provider) CleanupBackup(c *controller.Context, backup *backupv1alpha1.B
 	if err != nil {
 		return false, fmt.Errorf("get Neo4jBackup for cleanup: %w", err)
 	}
-	if backup.Spec.DeletionPolicy != backupv1alpha1.BackupDeletionPolicyRetain && obj.DeletionTimestamp.IsZero() {
+	if backup.Spec.DeletionPolicy != backupv1.BackupDeletionPolicyRetain && obj.DeletionTimestamp.IsZero() {
 		if err := deleteBackupArtifacts(c, backup, obj); err != nil {
 			return false, err
 		}
@@ -544,12 +545,12 @@ func (p *Provider) CleanupBackup(c *controller.Context, backup *backupv1alpha1.B
 	return false, nil
 }
 
-func deleteBackupArtifacts(c *controller.Context, backup *backupv1alpha1.Backup, operatorBackup *neo4jv1.Neo4jBackup) error {
+func deleteBackupArtifacts(c *controller.Context, backup *backupv1.Backup, operatorBackup *neo4jv1.Neo4jBackup) error {
 	storage, err := resolveStorage(c, backup.Spec.StorageRef.Name)
 	if err != nil {
 		return err
 	}
-	s3Client, err := controller.NewS3Client(c.Context(), c.Client(), storage.Storage)
+	s3Client, err := openeverestcompat.NewS3Client(c.Context(), c.Client(), storage.Storage)
 	if err != nil {
 		return fmt.Errorf("create S3 client for backup deletion: %w", err)
 	}
@@ -600,7 +601,7 @@ func deleteBackupArtifacts(c *controller.Context, backup *backupv1alpha1.Backup,
 	return nil
 }
 
-func (p *Provider) CleanupRestore(c *controller.Context, restore *backupv1alpha1.Restore) (bool, error) {
+func (p *Provider) CleanupRestore(c *controller.Context, restore *backupv1.Restore) (bool, error) {
 	obj := &neo4jv1.Neo4jRestore{}
 	err := c.Get(obj, restore.Name)
 	if apierrors.IsNotFound(err) {
@@ -631,7 +632,7 @@ func (p *Provider) RestoreWatches() []controller.WatchConfig {
 
 func (p *Provider) OperatorBackupType() client.Object { return &neo4jv1.Neo4jBackup{} }
 
-func (p *Provider) Mirror(ctx context.Context, c client.Client, obj client.Object) (*backupv1alpha1.Backup, error) {
+func (p *Provider) Mirror(ctx context.Context, c client.Client, obj client.Object) (*backupv1.Backup, error) {
 	operatorBackup, ok := obj.(*neo4jv1.Neo4jBackup)
 	if !ok {
 		return nil, nil
@@ -641,7 +642,7 @@ func (p *Provider) Mirror(ctx context.Context, c client.Client, obj client.Objec
 		return nil, nil
 	}
 	instanceName := operatorBackup.Spec.Neo4jRef.Name
-	instance := &corev1alpha1.Instance{}
+	instance := &oecorev1.Instance{}
 	if err := c.Get(ctx, types.NamespacedName{Namespace: operatorBackup.Namespace, Name: instanceName}, instance); err != nil {
 		return nil, client.IgnoreNotFound(err)
 	}
@@ -662,34 +663,34 @@ func (p *Provider) Mirror(ctx context.Context, c client.Client, obj client.Objec
 	if storageName == "" {
 		return nil, nil
 	}
-	return &backupv1alpha1.Backup{
+	return &backupv1.Backup{
 		ObjectMeta: metav1.ObjectMeta{Name: operatorBackup.Name, Namespace: operatorBackup.Namespace},
-		Spec: backupv1alpha1.BackupSpec{
-			Origin: backupv1alpha1.BackupOrigin{
-				Type: backupv1alpha1.BackupOriginTypeInstance,
-				InstanceRef: &commonv1alpha1.ObjectRef{
+		Spec: backupv1.BackupSpec{
+			Origin: backupv1.BackupOrigin{
+				Type: backupv1.BackupOriginTypeInstance,
+				InstanceRef: &commonv1.ObjectRef{
 					Name: instanceName,
 				},
 			},
 			ClassRef:     instance.Spec.Backup.ClassRef,
-			StorageRef:   commonv1alpha1.ObjectRef{Name: storageName},
+			StorageRef:   commonv1.ObjectRef{Name: storageName},
 			ScheduleName: scheduleNameInSpec,
 		},
 	}, nil
 }
 
-func (p *Provider) BackupStorageStatuses(c *controller.Context) ([]corev1alpha1.InstanceBackupStorageStatus, error) {
+func (p *Provider) BackupStorageStatuses(c *controller.Context) ([]oecorev1.InstanceBackupStorageStatus, error) {
 	cfg := c.Instance().Spec.Backup
 	if cfg == nil {
 		return nil, nil
 	}
-	out := make([]corev1alpha1.InstanceBackupStorageStatus, 0, len(cfg.Storages))
+	out := make([]oecorev1.InstanceBackupStorageStatus, 0, len(cfg.Storages))
 	resolved, err := c.BackupStorages()
 	if err != nil {
 		return nil, err
 	}
 	for _, storage := range resolved {
-		out = append(out, corev1alpha1.InstanceBackupStorageStatus{
+		out = append(out, oecorev1.InstanceBackupStorageStatus{
 			Name: storage.Name(), Location: storage.Path,
 		})
 	}
@@ -698,7 +699,7 @@ func (p *Provider) BackupStorageStatuses(c *controller.Context) ([]corev1alpha1.
 
 func enqueueRestoreInstance() func(context.Context, client.Object) []reconcile.Request {
 	return func(_ context.Context, obj client.Object) []reconcile.Request {
-		restore, ok := obj.(*backupv1alpha1.Restore)
+		restore, ok := obj.(*backupv1.Restore)
 		if !ok || restore.Spec.InstanceRef.Name == "" {
 			return nil
 		}
@@ -708,4 +709,4 @@ func enqueueRestoreInstance() func(context.Context, client.Object) []reconcile.R
 	}
 }
 
-type backupRestoreType = backupv1alpha1.Restore
+type backupRestoreType = backupv1.Restore

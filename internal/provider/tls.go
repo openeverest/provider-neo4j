@@ -18,8 +18,8 @@ import (
 	"k8s.io/apimachinery/pkg/util/validation/field"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-neo4j/definition"
 	"github.com/openeverest/provider-neo4j/internal/common"
@@ -250,7 +250,7 @@ func additionalNamesToken(names []string) string {
 	return tlsNamesTokenPrefix + hex.EncodeToString(sum[:])[:10]
 }
 
-func validateTLS(in *corev1alpha1.Instance, params definition.Parameters) field.ErrorList {
+func validateTLS(in *oecorev1.Instance, params definition.Parameters) field.ErrorList {
 	var errs field.ErrorList
 	if params.TLS != nil && params.TLS.Issuer != nil && params.TLS.Issuer.Name == "" &&
 		(params.TLS.Issuer.Kind != "" || params.TLS.Issuer.Group != "") {

@@ -119,7 +119,7 @@ spec:
                 -p '{"spec":{"parameters":{"tls":{"additionalNames":["graph.example.test","graph2.example.test"]}}}}'
         - assert:
             resource:
-              apiVersion: core.openeverest.io/v1alpha1
+              apiVersion: core.openeverest.io/v1
               kind: Instance
               metadata:
                 name: graph-tls
@@ -158,7 +158,7 @@ spec:
         - assert:
             timeout: 5m
             resource:
-              apiVersion: core.openeverest.io/v1alpha1
+              apiVersion: core.openeverest.io/v1
               kind: Instance
               metadata:
                 name: graph-tls

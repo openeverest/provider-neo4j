@@ -17,8 +17,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 )
 
 const (
@@ -255,7 +255,7 @@ func (p *Provider) enqueueUserSecretInstances(ctx context.Context, obj client.Ob
 	if p.client == nil {
 		return nil
 	}
-	list := &corev1alpha1.InstanceList{}
+	list := &oecorev1.InstanceList{}
 	if err := p.client.List(ctx, list, client.InNamespace(obj.GetNamespace())); err != nil {
 		return nil
 	}
